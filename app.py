@@ -66,6 +66,7 @@ def _persist_user_data(username: str, projects: dict, current_project: str):
 
 sys.path.insert(0, str(Path(__file__).parent))
 
+from translations       import t, get_lang, set_lang
 from cv_module          import run_cv_analysis
 from eis_module         import run_eis_analysis
 from ph_module          import run_ph_analysis
@@ -375,18 +376,29 @@ _init_state()
 # SIDEBAR
 # ═══════════════════════════════════════════════════════════
 with st.sidebar:
-    st.markdown("## ⚗️ SilverstoneLab")
-    st.markdown("**Electrochemical Analysis Suite**")
-    st.caption("v3.1 — Projects · AI · Reports")
+    # ── Language selector ────────────────────────────────────
+    _lang_cols = st.columns([1, 1, 2])
+    if _lang_cols[0].button("🇬🇧 EN", use_container_width=True,
+                             type="primary" if get_lang() == "EN" else "secondary",
+                             key="lang_en_btn"):
+        set_lang("EN"); st.rerun()
+    if _lang_cols[1].button("🇹🇷 TR", use_container_width=True,
+                             type="primary" if get_lang() == "TR" else "secondary",
+                             key="lang_tr_btn"):
+        set_lang("TR"); st.rerun()
+
+    st.markdown(f"## {t('sidebar.title')}")
+    st.markdown(f"**{t('sidebar.subtitle')}**")
+    st.caption(t("sidebar.version"))
     st.divider()
 
     # ── User info + logout ───────────────────────────────────
     role_badge = "👑 Admin" if _current_role == "admin" else "👤"
     st.markdown(f"**{role_badge} {_current_name}**")
     if _AUTH_AVAILABLE:
-        _authenticator.logout("🚪 Log out", location="sidebar")
+        _authenticator.logout(t("sidebar.logout"), location="sidebar")
     _keep_alive = st.checkbox(
-        "🔁 Keep session alive",
+        t("sidebar.keepalive"),
         value=st.session_state.get("keep_alive", False),
         key="keep_alive_cb",
         help="When checked, the page refreshes silently every 4 minutes; "
@@ -410,11 +422,11 @@ with st.sidebar:
     st.divider()
 
     # ── Project management ───────────────────────────────────
-    st.markdown("### 📁 My Projects")
+    st.markdown(t("sidebar.projects"))
     proj_names = {pid: p["name"] for pid,p in _projects().items()}
     if proj_names:
         cp_key = _user_key("current_project")
-        cur_pid = st.selectbox("Active project", list(proj_names.keys()),
+        cur_pid = st.selectbox(t("sidebar.active_proj"), list(proj_names.keys()),
                                format_func=lambda x: proj_names[x],
                                index=list(proj_names.keys()).index(
                                    st.session_state.get(cp_key,""))
@@ -425,19 +437,19 @@ with st.sidebar:
             _persist_user_data(_current_user, _projects(), cur_pid)
         st.session_state[cp_key] = cur_pid
 
-    new_name = st.text_input("New project name", key="new_proj_name",
-                              placeholder="e.g. Mn₃O₄-SPCE Study")
-    if st.button("➕ Create project", use_container_width=True):
+    new_name = st.text_input(t("sidebar.new_proj"), key="new_proj_name",
+                              placeholder=t("sidebar.new_proj_ph"))
+    if st.button(t("sidebar.create_proj"), use_container_width=True):
         if new_name.strip():
             _new_project(new_name.strip())
             st.rerun()
 
-    with st.expander("✏️ Rename / add notes"):
+    with st.expander(t("sidebar.rename")):
         cp = _cur()
-        new_proj_name = st.text_input("Rename", value=cp.get("name",""), key="rename_proj")
-        new_notes     = st.text_area("Notes / electrode description",
+        new_proj_name = st.text_input(t("sidebar.rename_lbl"), value=cp.get("name",""), key="rename_proj")
+        new_notes     = st.text_area(t("sidebar.notes_lbl"),
                                       value=cp.get("notes",""), key="proj_notes", height=80)
-        if st.button("Save", key="save_proj_meta"):
+        if st.button(t("sidebar.save"), key="save_proj_meta"):
             if cp:
                 cp["name"]  = new_proj_name or cp["name"]
                 cp["notes"] = new_notes
@@ -445,25 +457,25 @@ with st.sidebar:
                                    st.session_state.get(_user_key("current_project"), ""))
                 st.success("Saved")
 
-    with st.expander("💾 Export / Import project"):
+    with st.expander(t("sidebar.export")):
         cp = _cur()
         if cp:
             export_data = {k: v for k,v in cp.items() if k != "analyses"}
             export_data["analyses_keys"] = list(cp.get("analyses",{}).keys())
-            st.download_button("⬇ Export metadata (JSON)",
+            st.download_button(t("sidebar.export_btn"),
                                json.dumps(export_data, indent=2, default=str),
                                f"{cp.get('name','project')}.json",
                                "application/json")
         st.caption("Plots stay in session memory only. Export is metadata + interpretations.")
 
-    with st.expander("🗑️ Delete project"):
+    with st.expander(t("sidebar.del_proj")):
         cp = _cur()
         cp_key = _user_key("current_project")
         cur_pid = st.session_state.get(cp_key, "")
         if cp:
             st.warning(f"This will permanently delete **{cp.get('name', cur_pid)}** and all its analyses.")
             confirm_del = st.checkbox("Yes, I want to delete this project", key="confirm_del_proj")
-            if st.button("🗑️ Delete project", disabled=not confirm_del, key="btn_del_proj",
+            if st.button(t("sidebar.del_btn"), disabled=not confirm_del, key="btn_del_proj",
                          type="primary" if confirm_del else "secondary"):
                 projs = _projects()
                 projs.pop(cur_pid, None)
@@ -555,7 +567,7 @@ with st.sidebar:
     st.divider()
 
     # ── AI Configuration ─────────────────────────────────────
-    st.markdown("### 🤖 AI Configuration")
+    st.markdown(t("sidebar.ai_title"))
     # Session state defaults — load from st.secrets if available
     _secrets_map = {
         "api_key":        "ANTHROPIC_API_KEY",
@@ -571,7 +583,7 @@ with st.sidebar:
     if "gemini_model" not in st.session_state:
         st.session_state["gemini_model"] = "gemini-2.0-flash"
 
-    _ai_provider = st.selectbox("Provider", ["Claude (Anthropic)", "ChatGPT (OpenAI)", "Gemini (Google)"],
+    _ai_provider = st.selectbox(t("sidebar.provider"), ["Claude (Anthropic)", "ChatGPT (OpenAI)", "Gemini (Google)"],
                                  key="ai_provider_select")
     st.session_state.ai_provider = _ai_provider
 
@@ -729,7 +741,7 @@ with st.sidebar:
         }
         if "plot_palette" not in st.session_state:
             st.session_state.plot_palette = "Navy Classic"
-        _pal = st.selectbox("Color palette", list(_PALETTES.keys()),
+        _pal = st.selectbox(t("sidebar.palette"), list(_PALETTES.keys()),
                             index=list(_PALETTES.keys()).index(st.session_state.plot_palette),
                             key="plot_palette_sel")
         st.session_state.plot_palette = _pal
@@ -744,19 +756,19 @@ with st.sidebar:
         st.markdown(_swatch, unsafe_allow_html=True)
 
         _lw_def = st.session_state.get("plot_linewidth", 2.0)
-        _lw = st.slider("Line width", 0.5, 5.0, _lw_def, 0.5, key="plot_lw_sl")
+        _lw = st.slider(t("sidebar.linewidth"), 0.5, 5.0, _lw_def, 0.5, key="plot_lw_sl")
         st.session_state.plot_linewidth = _lw
 
         _LS_OPTIONS = ["─── Solid", "--- Dashed", "··· Dotted", "-·- Dash-dot"]
         _LS_MAP     = {"─── Solid": "-", "--- Dashed": "--", "··· Dotted": ":", "-·- Dash-dot": "-."}
         _ls_def = st.session_state.get("plot_linestyle_label", "--- Dashed")
-        _ls_lbl = st.radio("Fit line style", _LS_OPTIONS,
+        _ls_lbl = st.radio(t("sidebar.linestyle"), _LS_OPTIONS,
                            index=_LS_OPTIONS.index(_ls_def),
                            key="plot_ls_radio", horizontal=True)
         st.session_state.plot_linestyle_label = _ls_lbl
 
         _ms_def = int(st.session_state.get("plot_markersize", 60))
-        _ms = st.slider("Marker size", 10, 150, _ms_def, 10, key="plot_ms_sl")
+        _ms = st.slider(t("sidebar.markersize"), 10, 150, _ms_def, 10, key="plot_ms_sl")
         st.session_state.plot_markersize = _ms
 
         # Build the dict every time sidebar renders
@@ -770,7 +782,8 @@ with st.sidebar:
     st.divider()
 
     # ── Navigation ───────────────────────────────────────────
-    _NAV_OPTIONS = [
+    # Canonical (EN) keys used for page == comparisons throughout app
+    _NAV_KEYS = [
         "🏠  Home",
         "📈  CV — Scan Rate Study",
         "🔵  EIS — Impedance",
@@ -786,15 +799,33 @@ with st.sidebar:
         "📚  Literature Comparison",
         "📄  Report",
     ]
+    # Translated labels shown in the radio widget
+    _NAV_LABELS = [
+        t("nav.home"), t("nav.cv"), t("nav.eis"), t("nav.ph"),
+        t("nav.cal"), t("nav.std_add"), t("nav.select"), t("nav.stability"),
+        t("nav.surface"), t("nav.dpv"), t("nav.dpv_opt"),
+        t("nav.real"), t("nav.lit"), t("nav.report"),
+    ]
     _NAV_KEY     = f"nav_radio_{_current_user}"
     _NAV_PENDING = f"nav_pending_{_current_user}"
+    _NAV_IDX_KEY = f"nav_idx_{_current_user}"
     # Buton tıklamasından gelen bekleyen navigasyonu radio'ya ÖNCE uygula
     if _NAV_PENDING in st.session_state:
-        st.session_state[_NAV_KEY] = st.session_state.pop(_NAV_PENDING)
-    page = st.radio(f"navigate_{_current_user}", label_visibility="collapsed",
-                    options=_NAV_OPTIONS, key=_NAV_KEY)
+        _pending_en = st.session_state.pop(_NAV_PENDING)
+        # Store as index so label changes don't break navigation
+        if _pending_en in _NAV_KEYS:
+            st.session_state[_NAV_IDX_KEY] = _NAV_KEYS.index(_pending_en)
+    _nav_idx = st.session_state.get(_NAV_IDX_KEY, 0)
+    _nav_label = st.radio(f"navigate_{_current_user}", label_visibility="collapsed",
+                           options=_NAV_LABELS,
+                           index=min(_nav_idx, len(_NAV_LABELS)-1),
+                           key=_NAV_KEY)
+    # Map translated label back to canonical EN key
+    _label_to_key = dict(zip(_NAV_LABELS, _NAV_KEYS))
+    page = _label_to_key.get(_nav_label, _NAV_KEYS[0])
+    st.session_state[_NAV_IDX_KEY] = _NAV_KEYS.index(page)
 
-    with st.expander("📋 CSV format guide"):
+    with st.expander(t("sidebar.csv_guide")):
         st.markdown("""
 | Module | Required columns | Units |
 |---|---|---|
@@ -839,7 +870,7 @@ def _rate_from_name(n):
     return int(m.group(1)) if m else None
 
 def _input_mode(key):
-    return st.radio("Data input", ["📁 Upload CSV", "✏️ Enter manually"],
+    return st.radio(t("common.data_input"), [t("common.upload_csv"), t("common.enter_manual")],
                     horizontal=True, key=key)
 
 def _csv_template_btn(csv_text: str, file_name: str, label: str = "⬇️ Download CSV Template"):
@@ -909,13 +940,14 @@ def _ai_interpret_btn(module_key: str, interp_fn, fn_kwargs: dict,
         _provider_label = "Claude"
 
     if not _active_key:
-        st.info(f"🤖 Add your {_provider_label} API key in the sidebar to enable AI interpretation.")
+        st.info(f"🤖 {t('common.ai_interp')} — {_provider_label} API key {t('sidebar.api_key').lower()} " +
+                ("ekleyin (sidebar)." if get_lang() == "TR" else "required (add in sidebar)."))
         return
 
     _btn_key = btn_key if btn_key else f"ai_{module_key}"
-    if st.button(f"🤖 Generate AI Interpretation ({_provider_label})",
+    if st.button(f"{t('common.ai_interp')} ({_provider_label})",
                  use_container_width=True, key=_btn_key):
-        with st.spinner(f"Consulting the electrochemistry expert via {_provider_label}…"):
+        with st.spinner(t("common.ai_running")):
             try:
                 _imgs = [img for img in (images or []) if img is not None]
                 if _provider == "ChatGPT (OpenAI)":
@@ -1138,7 +1170,8 @@ if page == "🏠  Home":
                    + "  ·  Go to **📄 Report** to export")
 
     st.divider()
-    st.markdown("#### Choose a module to begin")
+    _open_lbl = "Aç" if get_lang() == "TR" else "Open"
+    st.markdown("#### " + ("Modül seç" if get_lang() == "TR" else "Choose a module to begin"))
 
     # ── CSS for tile cards ───────────────────────────────────
     st.markdown("""
@@ -1160,19 +1193,19 @@ if page == "🏠  Home":
 """, unsafe_allow_html=True)
 
     _MODULES = [
-        ("📈", "CV Analysis",         "ECSA · b-value · k° · E½",          "📈  CV — Scan Rate Study",    "cv"),
-        ("🔵", "EIS Impedance",       "Rct · CPE · roughness factor",       "🔵  EIS — Impedance",         "eis"),
-        ("🧪", "pH Study",            "Ep/pH slope · Nernst · optimal pH",  "🧪  pH — Working pH",         "ph"),
-        ("📊", "Calibration",         "LOD · LOQ · linear range · r",       "📊  Calibration & LOD/LOQ",   "cal"),
-        ("➕", "Standard Addition",   "C_sample · recovery · 95 % PI",      "➕  Standard Addition",        "sa"),
-        ("🧬", "Selectivity",         "Interferents · % signal change",      "🧬  Selectivity",              "sel"),
-        ("📅", "Stability",           "Daily % recovery · RSD trend",        "📅  Stability",                "stab"),
-        ("🔬", "Surface Charact.",    "SEM · EIS · bare vs modified CV",     "🔬  Surface Characterization", "surf"),
-        ("⚡", "DPV Calibration",    "LOD · LOQ · sensitivity · linear range", "⚡  DPV — Sensor Calibration", "dpv"),
-        ("🔧", "DPV Optimization",  "OFAT · pulse amp · step · tacc · modifier", "🔧  DPV — Optimization", "dpvopt"),
-        ("🧫", "Real Sample",        "Spike-recovery · % RSD · matrices",   "🧫  Real Sample Analysis",     "realsample"),
-        ("📚", "Literature Table",   "Compare LOD vs published sensors",    "📚  Literature Comparison",    "litcomp"),
-        ("📄", "Report",              "PDF + Word  ·  all plots embedded",   "📄  Report",                  None),
+        ("📈", t("home.modules.cv_title"),    t("home.modules.cv_desc"),    "📈  CV — Scan Rate Study",    "cv"),
+        ("🔵", t("home.modules.eis_title"),   t("home.modules.eis_desc"),   "🔵  EIS — Impedance",         "eis"),
+        ("🧪", t("home.modules.ph_title"),    t("home.modules.ph_desc"),    "🧪  pH — Working pH",         "ph"),
+        ("📊", t("home.modules.cal_title"),   t("home.modules.cal_desc"),   "📊  Calibration & LOD/LOQ",   "cal"),
+        ("➕", t("home.modules.std_title"),   t("home.modules.std_desc"),   "➕  Standard Addition",        "sa"),
+        ("🧬", t("home.modules.sel_title"),   t("home.modules.sel_desc"),   "🧬  Selectivity",              "sel"),
+        ("📅", t("home.modules.stab_title"),  t("home.modules.stab_desc"),  "📅  Stability",                "stab"),
+        ("🔬", t("home.modules.surf_title"),  t("home.modules.surf_desc"),  "🔬  Surface Characterization", "surf"),
+        ("⚡", t("home.modules.dpv_title"),   t("home.modules.dpv_desc"),   "⚡  DPV — Sensor Calibration", "dpv"),
+        ("🔧", t("home.modules.dpvopt_title"),t("home.modules.dpvopt_desc"),"🔧  DPV — Optimization",       "dpvopt"),
+        ("🧫", t("home.modules.real_title"),  t("home.modules.real_desc"),  "🧫  Real Sample Analysis",     "realsample"),
+        ("📚", t("home.modules.lit_title"),   t("home.modules.lit_desc"),   "📚  Literature Comparison",    "litcomp"),
+        ("📄", t("home.modules.rep_title"),   t("home.modules.rep_desc"),   "📄  Report",                  None),
     ]
 
     # Row 1 — 3 modules
@@ -1187,7 +1220,7 @@ if page == "🏠  Home":
   <div class="tile-title">{_title}{_done_lbl}</div>
   <div class="tile-desc">{_desc}</div>
 </div>""", unsafe_allow_html=True)
-            if st.button(f"Open {_title}", key=f"home_nav_{_i}", use_container_width=True):
+            if st.button(f"{_open_lbl} {_title}", key=f"home_nav_{_i}", use_container_width=True):
                 st.session_state[_NAV_PENDING] = _nav
                 st.rerun()
 
@@ -1205,7 +1238,7 @@ if page == "🏠  Home":
   <div class="tile-title">{_title}{_done_lbl}</div>
   <div class="tile-desc">{_desc}</div>
 </div>""", unsafe_allow_html=True)
-            if st.button(f"Open {_title}", key=f"home_nav_{_i+3}", use_container_width=True):
+            if st.button(f"{_open_lbl} {_title}", key=f"home_nav_{_i+3}", use_container_width=True):
                 st.session_state[_NAV_PENDING] = _nav
                 st.rerun()
 
@@ -1225,7 +1258,7 @@ if page == "🏠  Home":
   <div class="tile-title">{_title}{_done_lbl}</div>
   <div class="tile-desc">{_desc}</div>
 </div>""", unsafe_allow_html=True)
-                if st.button(f"Open {_title}", key=f"home_nav_{_i+6}", use_container_width=True):
+                if st.button(f"{_open_lbl} {_title}", key=f"home_nav_{_i+6}", use_container_width=True):
                     st.session_state[_NAV_PENDING] = _nav
                     st.rerun()
 
@@ -1284,13 +1317,13 @@ if page == "🏠  Home":
 # 📈  CV
 # ═══════════════════════════════════════════════════════════
 elif page == "📈  CV — Scan Rate Study":
-    st.title("📈 CV — Scan Rate Study")
+    st.title(t("cv.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
 
     left,right = st.columns([1,1])
     with left:
-        st.markdown('<div class="sec">Parameters</div>', unsafe_allow_html=True)
-        cv_analyte = st.text_input("Electrode / analyte name",
+        st.markdown(f'<div class="sec">{t("common.params")}</div>', unsafe_allow_html=True)
+        cv_analyte = st.text_input(t("common.electrode"),
                                     value=st.session_state.get("cv_analyte", _cur().get("name","Modified Electrode")),
                                     key="cv_analyte_inp",
                                     help="Name used in AI interpretation and reports (e.g. 'Mn₃O₄/SPCE for dopamine').")
@@ -1302,13 +1335,13 @@ elif page == "📈  CV — Scan Rate Study":
         n_el       = st.number_input("n (electrons)", value=1, min_value=1, max_value=6,
                                       help="Number of electrons transferred in the redox reaction (e.g. n=1 for Fe(CN)₆³⁻/⁴⁻, n=2 for hydroquinone). Used in Randles–Ševčík and Butler–Volmer equations.")
     with right:
-        st.markdown('<div class="sec">Input mode</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec">{t("common.input_mode")}</div>', unsafe_allow_html=True)
         cv_mode = _input_mode("cv_mode")
 
     disk_map = {}
     tmpdir   = tempfile.mkdtemp()
 
-    if cv_mode == "📁 Upload CSV":
+    if cv_mode == t("common.upload_csv"):
         _csv_template_btn(
             "Potential_V,Current_A\n"
             "-0.6,1.23e-6\n-0.5,8.45e-7\n-0.4,3.21e-7\n-0.3,-1.05e-7\n-0.2,-5.67e-7\n"
@@ -1372,8 +1405,8 @@ elif page == "📈  CV — Scan Rate Study":
 
     if disk_map:
         if "cv" in _cur().get("analyses", {}):
-            st.warning("⚠️ A CV analysis is already saved for this project. Running again will overwrite it.")
-    if disk_map and st.button("▶ Run CV Analysis",type="primary",use_container_width=True):
+            st.warning(t("common.overwrite_warn"))
+    if disk_map and st.button(t("common.run_analysis"),type="primary",use_container_width=True):
         with st.spinner("⚙️ Analysing CV data — ECSA, mechanism, k°…"):
             out = os.path.join(tmpdir,"cv_out"); os.makedirs(out,exist_ok=True)
             try:
@@ -1403,7 +1436,7 @@ elif page == "📈  CV — Scan Rate Study":
                 _cv_notes = _analysis_notes_widget("cv")
                 _save_analysis("cv", metrics, out, notes=_cv_notes)
                 _metrics_csv_btn(metrics, "cv_metrics.csv")
-                st.markdown('<div class="sec">Plots</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="sec">{t("common.plots")}</div>', unsafe_allow_html=True)
                 _show_imgs(out); _dl_btn(out,"cv_analysis.zip")
                 _ai_interpret_btn("cv", interpret_cv,
                                    {"results": res,
@@ -1432,27 +1465,27 @@ elif page == "📈  CV — Scan Rate Study":
 # 🔵  EIS
 # ═══════════════════════════════════════════════════════════
 elif page == "🔵  EIS — Impedance":
-    st.title("🔵 EIS — Impedance Spectroscopy")
+    st.title(t("eis.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
 
     left,right = st.columns([1,1])
     with left:
-        st.markdown('<div class="sec">Parameters</div>', unsafe_allow_html=True)
-        eis_analyte = st.text_input("Electrode / analyte name",
+        st.markdown(f'<div class="sec">{t("common.params")}</div>', unsafe_allow_html=True)
+        eis_analyte = st.text_input(t("common.electrode"),
                                      value=st.session_state.get("eis_analyte", _cur().get("name","Modified Electrode")),
                                      key="eis_analyte_inp",
                                      help="Name used in AI interpretation and reports.")
         st.session_state["eis_analyte"] = eis_analyte
-        sign_z = st.selectbox("Z_imag sign",[-1,1],
+        sign_z = st.selectbox(t("eis.sign"),[-1,1],
                                format_func=lambda x:"−1 (most potentiostats)" if x==-1 else "+1",
                                help="Convention used by your instrument for the imaginary impedance. Most potentiostats (Autolab, BioLogic, Gamry) export Z'' as negative values in the inductive quadrant. Select +1 only if your software already inverts the sign.")
     with right:
-        st.markdown('<div class="sec">Input mode</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec">{t("common.input_mode")}</div>', unsafe_allow_html=True)
         eis_mode = _input_mode("eis_mode")
 
     tmpdir=tempfile.mkdtemp(); file_dict={}
 
-    if eis_mode == "📁 Upload CSV":
+    if eis_mode == t("common.upload_csv"):
         _csv_template_btn(
             "Freq_Hz,Zreal_Ohm,Zimag_Ohm\n"
             "100000,10.2,-0.8\n50000,10.5,-1.4\n10000,11.8,-3.2\n5000,14.1,-7.1\n"
@@ -1517,8 +1550,8 @@ elif page == "🔵  EIS — Impedance":
 
     if file_dict:
         if "eis" in _cur().get("analyses", {}):
-            st.warning("⚠️ An EIS analysis is already saved for this project. Running again will overwrite it.")
-    if file_dict and st.button("▶ Run EIS Analysis",type="primary",use_container_width=True):
+            st.warning(t("common.overwrite_warn"))
+    if file_dict and st.button(t("common.run_analysis"),type="primary",use_container_width=True):
         with st.spinner("⚙️ Fitting Randles-CPE equivalent circuit — may take a moment…"):
             out=os.path.join(tmpdir,"eis_out"); os.makedirs(out,exist_ok=True)
             try:
@@ -1546,7 +1579,7 @@ elif page == "🔵  EIS — Impedance":
                 _eis_notes = _analysis_notes_widget("eis")
                 _save_analysis("eis", _eis_metrics, out, param_df=param_df, notes=_eis_notes)
                 _metrics_csv_btn({k:v for k,v in _eis_metrics.items() if k != "electrodes"}, "eis_metrics.csv")
-                st.markdown('<div class="sec">Plots</div>',unsafe_allow_html=True)
+                st.markdown(f'<div class="sec">{t("common.plots")}</div>',unsafe_allow_html=True)
                 _show_imgs(out); _dl_btn(out,"eis_analysis.zip")
                 _ai_interpret_btn("eis",interpret_eis,
                                    {"param_df":param_df,
@@ -1564,24 +1597,24 @@ elif page == "🔵  EIS — Impedance":
 # 🧪  pH
 # ═══════════════════════════════════════════════════════════
 elif page == "🧪  pH — Working pH":
-    st.title("🧪 pH — Working pH Optimisation")
+    st.title(t("ph.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
 
     left,right = st.columns([1,1])
     with left:
-        st.markdown('<div class="sec">Parameters</div>',unsafe_allow_html=True)
+        st.markdown(f'<div class="sec">{t("common.params")}</div>',unsafe_allow_html=True)
         ph_n_el = st.number_input("n (electrons)",value=2,min_value=1,max_value=6,
                                    help="Number of electrons involved in the electrode reaction. Used to calculate the theoretical Nernst slope: −59.2 × m_H⁺ / n mV/pH at 25 °C. For most organic oxidations n=2.")
-        pk_type = st.selectbox("Peak type",["anodic","cathodic"],
+        pk_type = st.selectbox(t("cv.peak_type"),[t("cv.anodic"),t("cv.cathodic")],
                                 help="Direction of the peak you are tracking. Anodic (oxidation) peaks shift negatively with increasing pH; cathodic (reduction) peaks shift positively.")
-        analyte_ph = st.text_input("Analyte (for report)",value="Analyte")
+        analyte_ph = st.text_input(t("common.analyte"),value="Analyte")
     with right:
-        st.markdown('<div class="sec">Input mode</div>',unsafe_allow_html=True)
+        st.markdown(f'<div class="sec">{t("common.input_mode")}</div>',unsafe_allow_html=True)
         ph_mode = _input_mode("ph_mode")
 
     tmpdir=tempfile.mkdtemp(); ph_path=None
 
-    if ph_mode == "📁 Upload CSV":
+    if ph_mode == t("common.upload_csv"):
         _csv_template_btn(
             "pH,Ep_mV\n"
             "4.0,320.5\n4.5,308.1\n5.0,295.4\n5.5,282.7\n6.0,270.3\n"
@@ -1618,8 +1651,8 @@ elif page == "🧪  pH — Working pH":
 
     if ph_path:
         if "ph" in _cur().get("analyses", {}):
-            st.warning("⚠️ A pH analysis is already saved for this project. Running again will overwrite it.")
-    if ph_path and st.button("▶ Run pH Analysis",type="primary",use_container_width=True):
+            st.warning(t("common.overwrite_warn"))
+    if ph_path and st.button(t("common.run_analysis"),type="primary",use_container_width=True):
         with st.spinner("Analysing…"):
             out=os.path.join(tmpdir,"ph_out"); os.makedirs(out,exist_ok=True)
             try:
@@ -1667,7 +1700,7 @@ elif page == "🧪  pH — Working pH":
                 _ph_notes = _analysis_notes_widget("ph")
                 _save_analysis("ph",metrics,out, notes=_ph_notes)
                 _metrics_csv_btn(metrics, "ph_metrics.csv")
-                st.markdown('<div class="sec">Plots</div>',unsafe_allow_html=True)
+                st.markdown(f'<div class="sec">{t("common.plots")}</div>',unsafe_allow_html=True)
                 _show_imgs(out); _dl_btn(out,"ph_analysis.zip")
                 _ai_interpret_btn("ph",interpret_ph,
                                    {"results":res,"analyte":analyte_ph})
@@ -1684,7 +1717,7 @@ elif page == "🧪  pH — Working pH":
 # 📊  CALIBRATION
 # ═══════════════════════════════════════════════════════════
 elif page == "📊  Calibration & LOD/LOQ":
-    st.title("📊 Calibration Curve, LOD & LOQ")
+    st.title(t("cal.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
 
     # ── Toplu Validasyon Şablonu İndir & Yükle ─────────────────────────────
@@ -1892,7 +1925,9 @@ elif page == "📊  Calibration & LOD/LOQ":
                             st.session_state["bulk_cal"] = _bulk_cal_csv
                             st.caption(f"  Calibration: {len(_bulk_cal_csv)} konsantrasyon seviyesi aktarıldı.")
                         else:
-                            st.warning("CSV'den kalibrasyon verisi çıkarılamadı. İlk sütun konsantrasyon, diğerleri replikat olmalı.")
+                            st.warning("CSV'den kalibrasyon verisi çıkarılamadı. İlk sütun konsantrasyon, diğerleri replikat olmalı."
+                                       if get_lang() == "TR" else
+                                       "Could not extract calibration data from CSV. First column must be concentration, remaining columns replicates.")
                     else:
                         import openpyxl as _opxl
                         _wb = _opxl.load_workbook(bulk_up, data_only=True)
@@ -2005,8 +2040,8 @@ elif page == "📊  Calibration & LOD/LOQ":
 
                     # ── Her iki format için yükleme onayı ─────────────────────
                     if "bulk_cal" in st.session_state:
-                        st.info("✅ Veri yüklendi. Aşağıdan analizi başlatın."
-                                " ICH Q2 bölümleri açıldığında veriler otomatik uygulanır.")
+                        st.info("✅ Data loaded. Start analysis below."
+                                " ICH Q2 sections will apply the data automatically when expanded.")
 
                 except Exception as _e:
                     st.error(f"Could not read template: {_e}")
@@ -2023,7 +2058,7 @@ elif page == "📊  Calibration & LOD/LOQ":
             st.session_state["bulk_analyte"] = _bulk_analyte
         with _bulk_col2:
             _BUNITS = ["μM","mM","nM","mg/mL","μg/mL","ng/mL","mg/L","μg/L","ng/L","mol/L","mmol/L"]
-            _bulk_unit = st.selectbox("Birim", _BUNITS, key="bulk_unit_sel",
+            _bulk_unit = st.selectbox(t("common.unit"), _BUNITS, key="bulk_unit_sel",
                                        index=_BUNITS.index(st.session_state.get("cal_unit","μM")))
             st.session_state["cal_unit"] = _bulk_unit
         with _bulk_col3:
@@ -2031,7 +2066,7 @@ elif page == "📊  Calibration & LOD/LOQ":
                                           value=0.0, min_value=0.0, format="%.4f",
                                           key="bulk_area_inp")
 
-        if st.button("▶ Run All Validation", type="primary",
+        if st.button(t("common.run_analysis"), type="primary",
                      use_container_width=True, key="btn_bulk_run"):
             import tempfile, os as _os
             _banalyte = st.session_state.get("bulk_analyte", "Analyte")
@@ -2229,10 +2264,10 @@ elif page == "📊  Calibration & LOD/LOQ":
                     key="bulk_journal_sel"
                 )
             with _rep_col2:
-                _rep_lang = st.selectbox("Report language", ["English", "Türkçe"],
+                _rep_lang = st.selectbox(t("report.lang"), ["English", "Türkçe"],
                                           key="bulk_rep_lang")
 
-            if st.button("📄 Generate PDF + Word Report", type="secondary",
+            if st.button(t("report.generate"), type="secondary",
                          use_container_width=True, key="btn_bulk_report"):
                 with st.spinner("Generating report…"):
                     try:
@@ -2310,10 +2345,10 @@ elif page == "📊  Calibration & LOD/LOQ":
 
     left,right = st.columns([1,1])
     with left:
-        st.markdown('<div class="sec">Parameters</div>',unsafe_allow_html=True)
-        analyte   = st.text_input("Analyte name",value="Analyte")
+        st.markdown(f'<div class="sec">{t("common.params")}</div>',unsafe_allow_html=True)
+        analyte   = st.text_input(t("common.analyte"),value="Analyte")
         _UNITS    = ["μM","mM","nM","mg/mL","μg/mL","ng/mL","mg/L","μg/L","ng/L","mol/L","mmol/L"]
-        _unit_sel = st.selectbox("Concentration unit", _UNITS,
+        _unit_sel = st.selectbox(t("cal.unit"), _UNITS,
                                   index=_UNITS.index(st.session_state.get("cal_unit","μM")),
                                   key="cal_unit_sel")
         st.session_state["cal_unit"] = _unit_sel
@@ -2322,12 +2357,12 @@ elif page == "📊  Calibration & LOD/LOQ":
                                      value=0.0,min_value=0.0,format="%.4f",
                                      help="Geometric electrode area used to normalise current density. Leave at 0 to skip normalisation. For GCE ⌀3 mm → 0.0707 cm².")
     with right:
-        st.markdown('<div class="sec">Input mode</div>',unsafe_allow_html=True)
+        st.markdown(f'<div class="sec">{t("common.input_mode")}</div>',unsafe_allow_html=True)
         cal_mode = _input_mode("cal_mode")
 
     cal_data={}
 
-    if cal_mode == "📁 Upload CSV":
+    if cal_mode == t("common.upload_csv"):
         _csv_template_btn(
             "concentration_uM,ip_run1_uA,ip_run2_uA,ip_run3_uA\n"
             "0.5,0.312,0.318,0.315\n1.0,0.628,0.635,0.631\n2.0,1.254,1.261,1.258\n"
@@ -2402,12 +2437,12 @@ elif page == "📊  Calibration & LOD/LOQ":
             st.info("Replicate measurements at different concentration levels on the same day. "
                     "ICH Q2(R2): at least 3 levels (low/mid/high), ≥3 replicates per level.")
 
-            ich_intra_mode = st.radio("Data entry", ["📋 Table (recommended)", "📁 Upload CSV"],
+            ich_intra_mode = st.radio(t("common.data_entry"), [t("common.table_rec"), t("common.upload_csv")],
                                        horizontal=True, key="ich_intra_mode")
 
             intra_rows = []  # (etiket, list[float])
 
-            if ich_intra_mode == "📁 Upload CSV":
+            if ich_intra_mode == t("common.upload_csv"):
                 st.caption("Expected columns: **Level**, **ip(uA)** — one row per replicate.")
                 ich_intra_up = st.file_uploader("Repeatability CSV", type="csv", key="ich_intra_up")
                 if ich_intra_up:
@@ -2463,12 +2498,12 @@ elif page == "📊  Calibration & LOD/LOQ":
             st.info("Measurements on different days at the same concentration level. "
                     "At least 3 replicates per day are recommended.")
 
-            ich_inter_mode = st.radio("Data entry", ["📋 Table (recommended)", "📁 Upload CSV"],
+            ich_inter_mode = st.radio(t("common.data_entry"), [t("common.table_rec"), t("common.upload_csv")],
                                        horizontal=True, key="ich_inter_mode")
 
             inter_rows = []  # (etiket, list[float])
 
-            if ich_inter_mode == "📁 Upload CSV":
+            if ich_inter_mode == t("common.upload_csv"):
                 st.caption("Expected columns: **Day**, **ip(uA)** — one row per replicate.")
                 ich_inter_up = st.file_uploader("Intermediate Precision CSV", type="csv", key="ich_inter_up")
                 if ich_inter_up:
@@ -2531,7 +2566,7 @@ elif page == "📊  Calibration & LOD/LOQ":
             if inter_rows:
                 st.info(f"📦 Intermediate precision data loaded from bulk template: {len(inter_rows)} groups")
 
-        if st.button("▶ Run ICH Q2(R2) Validation", type="secondary", use_container_width=True,
+        if st.button(t("common.run_analysis"), type="secondary", use_container_width=True,
                      key="btn_ich_q2"):
             # intra_rows ve inter_rows her modda zaten (etiket, list[float]) formatında
             intraday_data_ich = {lbl: vs for lbl, vs in intra_rows if len(vs) >= 2}
@@ -2728,7 +2763,7 @@ elif page == "📊  Calibration & LOD/LOQ":
         st.caption("Each row = one QC level. Each column = one replicate measurement (ip, µA). "
                    "Recovery is computed from the nominal concentration and measured ip.")
 
-        acc_mode = st.radio("Data entry", ["📋 Table (recommended)", "📁 Upload CSV"],
+        acc_mode = st.radio(t("common.data_entry"), [t("common.table_rec"), t("common.upload_csv")],
                              horizontal=True, key="acc_mode")
 
         # QC noktaları öneriden geldiyse tablo etiketlerini doldur
@@ -2747,7 +2782,7 @@ elif page == "📊  Calibration & LOD/LOQ":
                 acc_tbl_data.append((_lbl, _nom, _vals))
             st.info(f"📦 Accuracy data loaded from bulk template: {[d[0] for d in acc_tbl_data]}")
 
-        if acc_mode == "📁 Upload CSV":
+        if acc_mode == t("common.upload_csv"):
             st.caption(
                 "Expected columns: **QC Level** (LLOQ/LQC/MQC/HQC), "
                 f"**Nominal C ({conc_unit})**, **ip(uA)** — one row per replicate. "
@@ -2842,7 +2877,7 @@ elif page == "📊  Calibration & LOD/LOQ":
                 if vals:
                     acc_tbl_data.append((lbl, nom, vals))
 
-        if st.button("▶ Compute Accuracy", key="btn_acc", type="secondary"):
+        if st.button(t("common.run_analysis"), key="btn_acc", type="secondary"):
             _qc_now = st.session_state.get("qc_points", {})
             if not _qc_now and not cal_data:
                 st.warning("Click 'Compute QC Points' first, or enter calibration data.")
@@ -2895,8 +2930,8 @@ elif page == "📊  Calibration & LOD/LOQ":
 
     if cal_data:
         if "cal" in _cur().get("analyses", {}):
-            st.warning("⚠️ A calibration analysis is already saved for this project. Running again will overwrite it.")
-    if cal_data and st.button("▶ Run Calibration Analysis",type="primary",use_container_width=True):
+            st.warning(t("common.overwrite_warn"))
+    if cal_data and st.button(t("common.run_analysis"),type="primary",use_container_width=True):
         with st.spinner("⚙️ Computing calibration curve, LOD/LOQ, sensitivity…"):
             tmpdir=tempfile.mkdtemp()
             out=os.path.join(tmpdir,"cal_out"); os.makedirs(out)
@@ -2928,7 +2963,7 @@ elif page == "📊  Calibration & LOD/LOQ":
                 _cal_notes = _analysis_notes_widget("cal")
                 _save_analysis("cal",metrics,out, notes=_cal_notes)
                 _metrics_csv_btn(metrics, "calibration_metrics.csv")
-                st.markdown('<div class="sec">Plots</div>',unsafe_allow_html=True)
+                st.markdown(f'<div class="sec">{t("common.plots")}</div>',unsafe_allow_html=True)
                 _show_imgs(out); _dl_btn(out,"calibration.zip")
                 _ai_interpret_btn("cal",interpret_calibration,
                                    {"results":res,"analyte":analyte,"unit":conc_unit},
@@ -2947,26 +2982,26 @@ elif page == "📊  Calibration & LOD/LOQ":
 # ➕  STANDARD ADDITION
 # ═══════════════════════════════════════════════════════════
 elif page == "➕  Standard Addition":
-    st.title("➕ Standard Addition")
+    st.title(t("std_add.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
 
     left,right=st.columns([1,1])
     with left:
-        st.markdown('<div class="sec">Parameters</div>',unsafe_allow_html=True)
-        sa_analyte=st.text_input("Analyte name",value="Analyte")
+        st.markdown(f'<div class="sec">{t("common.params")}</div>',unsafe_allow_html=True)
+        sa_analyte=st.text_input(t("common.analyte"),value="Analyte")
         _SA_UNITS =["μM","mM","nM","mg/mL","μg/mL","ng/mL","mg/L","μg/L","ng/L","mol/L","mmol/L"]
-        _sa_u_sel =st.selectbox("Concentration unit",_SA_UNITS,
+        _sa_u_sel =st.selectbox(t("common.unit"),_SA_UNITS,
                                  index=_SA_UNITS.index(st.session_state.get("sa_unit","μM")),
                                  key="sa_unit_sel")
         st.session_state["sa_unit"]=_sa_u_sel
         sa_cu     =_sa_u_sel
     with right:
-        st.markdown('<div class="sec">Input mode</div>',unsafe_allow_html=True)
+        st.markdown(f'<div class="sec">{t("common.input_mode")}</div>',unsafe_allow_html=True)
         sa_mode=_input_mode("sa_mode")
 
     additions,ip_vals=[],[]
 
-    if sa_mode == "📁 Upload CSV":
+    if sa_mode == t("common.upload_csv"):
         _csv_template_btn(
             "added_conc_uM,ip_uA\n"
             "0.0,2.145\n5.0,3.482\n10.0,4.819\n15.0,6.156\n20.0,7.493\n25.0,8.830\n",
@@ -2994,8 +3029,8 @@ elif page == "➕  Standard Addition":
 
     if additions and ip_vals:
         if "sa" in _cur().get("analyses", {}):
-            st.warning("⚠️ A standard addition analysis is already saved for this project. Running again will overwrite it.")
-    if additions and ip_vals and st.button("▶ Run Standard Addition",type="primary",use_container_width=True):
+            st.warning(t("common.overwrite_warn"))
+    if additions and ip_vals and st.button(t("common.run_analysis"),type="primary",use_container_width=True, key="btn_sa_run"):
         with st.spinner("Computing…"):
             tmpdir=tempfile.mkdtemp()
             out=os.path.join(tmpdir,"sa_out"); os.makedirs(out)
@@ -3058,7 +3093,7 @@ elif page == "➕  Standard Addition":
                 _sa_notes = _analysis_notes_widget("sa")
                 _save_analysis("sa",metrics,out, notes=_sa_notes)
                 _metrics_csv_btn(metrics, "standard_addition_metrics.csv")
-                st.markdown('<div class="sec">Plots</div>',unsafe_allow_html=True)
+                st.markdown(f'<div class="sec">{t("common.plots")}</div>',unsafe_allow_html=True)
                 _show_imgs(out); _dl_btn(out,"standard_addition.zip")
                 _ai_interpret_btn("sa",interpret_standard_addition,
                                    {"results":res,"analyte":sa_analyte,"unit":sa_cu})
@@ -3076,7 +3111,7 @@ elif page == "➕  Standard Addition":
 # 🧬  SEÇİCİLİK / İNTERFERANS
 # ═══════════════════════════════════════════════════════════
 elif page == "🧬  Selectivity":
-    st.title("🧬 Selectivity / Interferent Study")
+    st.title(t("selectivity.title").lstrip("## "))
     st.caption(
         "Quantify the effect of potential interferents on the analyte signal. "
         "Acceptance criterion: % signal change ≤ ±5 % (user-adjustable)."
@@ -3160,17 +3195,17 @@ elif page == "🧬  Selectivity":
                     except Exception as _e:
                         st.error(f"CSV okunamadı: {_e}")
 
-    _sel_analyte = st.text_input("Analyte", value=st.session_state.get("sel_analyte","Dopamine"), key="sel_analyte")
-    _sel_unit    = st.text_input("Unit", value=st.session_state.get("cal_unit","µM"), key="sel_unit_inp")
+    _sel_analyte = st.text_input(t("common.analyte"), value=st.session_state.get("sel_analyte","Dopamine"), key="sel_analyte")
+    _sel_unit    = st.text_input(t("common.unit"), value=st.session_state.get("cal_unit","µM"), key="sel_unit_inp")
     _sel_conc    = st.number_input("Analyte concentration (µM)", value=10.0, min_value=0.0001, format="%.4f", key="sel_conc",
                                     help="Concentration of the target analyte used in the selectivity test. Interferents are typically tested at a 10× excess (e.g. 100 µM interferent vs 10 µM analyte).")
     _sel_ref     = st.number_input("Reference signal — analyte alone (µA)", value=0.0, format="%.4f", key="sel_ref_sig",
                                     help="Peak current measured for the analyte alone (no interferent present). Used as the 100% reference for all tolerance calculations.")
-    _sel_thresh  = st.number_input("Acceptance threshold (± %)", value=5.0, min_value=0.1, max_value=50.0, format="%.1f", key="sel_thresh",
+    _sel_thresh  = st.number_input(t("selectivity.threshold"), value=5.0, min_value=0.1, max_value=50.0, format="%.1f", key="sel_thresh",
                                     help="Maximum allowed signal change (%) due to an interferent. ICH Q2(R2) commonly uses ±5% for pharmaceutical sensors. Biosensors in complex matrices may use ±10–15%.")
 
     st.markdown("#### Interferent Table")
-    st.caption("One interferent per row — veya yukarıdan CSV yükleyin.")
+    st.caption("One interferent per row.")
 
     _n_int = st.number_input("Number of interferents", min_value=1, max_value=20,
                              value=int(st.session_state.get("sel_n_int", 6)),
@@ -3193,13 +3228,17 @@ elif page == "🧬  Selectivity":
             _int_rows.append((_iname.strip(), _iconc, _isig))
 
     if _sel_ref <= 0:
-        st.warning("⚠️ Reference signal (analyte alone) = 0 — lütfen yukarıdaki alana analite sinyalini girin.")
+        st.warning("⚠️ Reference signal (analyte alone) = 0 — " +
+                   ("lütfen yukarıdaki alana analite sinyalini girin." if get_lang() == "TR"
+                    else "enter the analyte-alone signal in the field above."))
 
-    if st.button("▶ Run Selectivity", type="primary", use_container_width=True, key="btn_sel_run"):
+    if st.button(t("common.run_analysis"), type="primary", use_container_width=True, key="btn_sel_run"):
         if not _int_rows:
-            st.warning("En az bir interferent satırı doldurun (isim alanı boş olmamalı).")
+            st.warning("En az bir interferent satırı doldurun (isim alanı boş olmamalı)." if get_lang() == "TR"
+                       else "Fill in at least one interferent row (name field must not be empty).")
         elif _sel_ref <= 0:
-            st.warning("Referans sinyal > 0 olmalı — analiteyi yalnız ölçüp 'Reference signal' alanına girin.")
+            st.warning(("Referans sinyal > 0 olmalı — analiteyi yalnız ölçüp 'Reference signal' alanına girin." if get_lang() == "TR"
+                        else "Reference signal must be > 0 — measure the analyte alone and enter it in the 'Reference signal' field."))
         else:
             _sel_results = []
             for _iname, _iconc, _isig in _int_rows:
@@ -3259,18 +3298,18 @@ elif page == "🧬  Selectivity":
 # 📅  STABİLİTE
 # ═══════════════════════════════════════════════════════════
 elif page == "📅  Stability":
-    st.title("📅 Sensor Stability")
+    st.title(t("stability.title").lstrip("## "))
     st.caption(
         "Track performance loss of the sensor over time. "
         "Acceptance criterion: ≥ 90% of initial signal retained (user-adjustable)."
     )
 
-    _stab_analyte = st.text_input("Analyte", value=st.session_state.get("sel_analyte","Dopamine"), key="stab_analyte")
+    _stab_analyte = st.text_input(t("common.analyte"), value=st.session_state.get("sel_analyte","Dopamine"), key="stab_analyte")
     _stab_nominal = st.number_input("Test concentration (µM)", value=10.0, min_value=0.001, format="%.4f", key="stab_nominal",
                                      help="Known concentration of analyte used in stability tests. Recovery at each time point = (measured signal / day-0 signal) × 100%.")
     _stab_thresh  = st.number_input("Min. accepted % recovery", value=90.0, min_value=50.0, max_value=100.0, format="%.1f", key="stab_thresh",
                                      help="Minimum acceptable signal recovery (%). ICH Q2(R2) typically requires ≥ 90%. Lower thresholds may apply for complex matrix sensors or long storage studies.")
-    _stab_unit    = st.text_input("Unit", value="µM", key="stab_unit")
+    _stab_unit    = st.text_input(t("common.unit"), value="µM", key="stab_unit")
 
     _csv_template_btn(
         "Day,Signal_uA,SD_uA\n"
@@ -3317,9 +3356,10 @@ elif page == "📅  Stability":
             if _sig_v > 0:
                 _stab_rows.append((int(_day_v), _sig_v, _sd_v))
 
-    if st.button("▶ Run Stability", type="primary", use_container_width=True, key="btn_stab_run"):
+    if st.button(t("common.run_analysis"), type="primary", use_container_width=True, key="btn_stab_run"):
         if len(_stab_rows) < 2:
-            st.warning("At least 2 measurement days required.")
+            st.warning("At least 2 measurement days required." if get_lang() != "TR" else
+                       "En az 2 ölçüm günü gereklidir.")
         else:
             _stab_rows_sorted = sorted(_stab_rows, key=lambda x: x[0])
             _ref_sig = _stab_rows_sorted[0][1]
@@ -3410,7 +3450,7 @@ elif page == "📅  Stability":
 # 🔬  YÜZEY KARAKTERİZASYONU
 # ═══════════════════════════════════════════════════════════
 elif page == "🔬  Surface Characterization":
-    st.title("🔬 Surface Characterization")
+    st.title(t("surface.title").lstrip("## "))
     st.caption(
         "SEM images, EIS Nyquist comparison, and CV (bare vs modified) analysis — "
         "three key lines of evidence proving surface modification."
@@ -3480,287 +3520,348 @@ elif page == "🔬  Surface Characterization":
         )
         st.caption("ZIP içeriği: `eis_bare_GCE.csv`, `eis_NiFe2O4_CSPE.csv`, `cv_bare_GCE.csv`, `cv_NiFe2O4_CSPE.csv`")
 
-    _surf_electrode = st.text_input("Electrode / material name",
+    _surf_electrode = st.text_input(t("surface.electrode"),
                                      value=st.session_state.get("surf_electrode", _cur().get("name","Modified Electrode")),
                                      key="surf_electrode_inp",
-                                     help="Name of the modified electrode system (e.g. 'Mn₃O₄/SPCE'). Used in AI interpretation and report headings.")
+                                     placeholder=t("surface.electrode_ph"),
+                                     help=t("surface.electrode_help"))
     st.session_state["surf_electrode"] = _surf_electrode
 
-    _surf_tabs = st.tabs(["🖼️ SEM Images", "⚡ EIS Nyquist", "🌊 CV Comparison"])
+    # ── Number of modification steps ─────────────────────────────────────────
+    _n_steps = st.slider(
+        t("surface.n_steps"),
+        min_value=2, max_value=5,
+        value=st.session_state.get("surf_n_steps", 2),
+        key="surf_n_steps",
+        help=t("surface.n_steps_help")
+    )
 
-    # ── SEM ──────────────────────────────────────────────────
+    # Step name inputs in a single row
+    _default_names = ["Bare GCE", "GCE/Step 1", "GCE/Step 2", "GCE/Step 3", "GCE/Step 4"]
+    _step_name_cols = st.columns(_n_steps)
+    _step_names: list[str] = []
+    for _si, _scol in enumerate(_step_name_cols):
+        _sn = _scol.text_input(
+            t("surface.step_lbl").format(_si + 1),
+            value=st.session_state.get(f"surf_step_name_{_si}",
+                                        _default_names[_si] if _si < len(_default_names) else f"Step {_si + 1}"),
+            key=f"surf_step_name_{_si}",
+        )
+        _step_names.append(_sn)
+
+    _surf_tabs = st.tabs([t("surface.tabs.summary"), t("surface.tabs.eis"), t("surface.tabs.cv"), t("surface.tabs.sem")])
+
+    # ── Renk paleti (en fazla 5 adım) ────────────────────────────────────────
+    _STEP_COLORS = ["#2c3e50", "#e74c3c", "#2980b9", "#27ae60", "#8e44ad"]
+
+    # ── Tab 0: Özet / Rct & Ipa ──────────────────────────────────────────────
     with _surf_tabs[0]:
-        st.markdown("#### SEM Images")
-        st.caption("Upload SEM images of the bare and modified electrode (PNG/JPG).")
-        _sem_col1, _sem_col2 = st.columns(2)
-        with _sem_col1:
-            st.markdown("**Bare GCE**")
-            _sem_bare = st.file_uploader("Bare GCE SEM", type=["png","jpg","jpeg","tif","tiff"], key="sem_bare_up")
-            if _sem_bare:
-                st.image(_sem_bare, caption="Bare GCE", use_container_width=True)
-        with _sem_col2:
-            st.markdown("**Modified Electrode**")
-            _sem_mod = st.file_uploader("Modified SEM", type=["png","jpg","jpeg","tif","tiff"], key="sem_mod_up")
-            if _sem_mod:
-                st.image(_sem_mod, caption="Modified Electrode", use_container_width=True)
-        _sem_note = st.text_area("SEM observation (optional)", height=80, key="sem_note",
-                                  placeholder="e.g. The modified electrode surface shows MWCNT tube structures and a Nafion film layer.")
-        if _sem_note:
-            st.info(f"📝 Note: {_sem_note}")
-        # Explicitly persist SEM upload state so other page sections can read it
-        st.session_state["has_sem_bare"] = _sem_bare is not None
-        st.session_state["has_sem_mod"]  = _sem_mod  is not None
+        st.markdown(t("surface.summary.title"))
+        st.caption(t("surface.summary.caption"))
 
-    # ── EIS Nyquist ──────────────────────────────────────────
-    with _surf_tabs[1]:
-        st.markdown("#### EIS Nyquist Comparison")
-        st.caption("Upload a CSV with Z_real (Ω) and -Z_imag (Ω) columns for each electrode, "
-                   "or use the EIS module for full analysis.")
-
-        _eis_col1, _eis_col2 = st.columns(2)
-        _eis_data = {}
-        with _eis_col1:
-            st.markdown("**Bare GCE**")
-            _csv_template_btn(
-                "Zreal_Ohm,Zimag_Ohm\n"
-                "15.2,0.9\n16.8,3.1\n19.4,8.5\n28.7,21.3\n62.4,55.8\n"
-                "180.3,88.2\n340.5,72.1\n480.1,38.4\n510.2,22.0\n530.4,10.1\n",
-                "eis_bare_template.csv",
-                "⬇️ Download EIS Template"
-            )
-            _eis_bare_up = st.file_uploader("Bare GCE EIS CSV", type="csv", key="eis_bare_nyquist")
-            if _eis_bare_up:
-                try:
-                    _eb_df = pd.read_csv(_eis_bare_up)
-                    _ecols = [c.lower() for c in _eb_df.columns]
-                    _zr_i  = next((i for i,c in enumerate(_ecols) if "zre" in c or "z_real" in c or "re" in c), 0)
-                    _zi_i  = next((i for i,c in enumerate(_ecols) if "zim" in c or "z_imag" in c or "-z" in c or "im" in c), 1)
-                    _eis_data["Bare GCE"] = (_eb_df.iloc[:, _zr_i].values, _eb_df.iloc[:, _zi_i].values)
-                    st.success(f"✓ {len(_eb_df)} frequency points")
-                except Exception as _e:
-                    st.error(str(_e))
-        with _eis_col2:
-            st.markdown("**Modified Electrode**")
-            _csv_template_btn(
-                "Zreal_Ohm,Zimag_Ohm\n"
-                "52.1,1.2\n54.3,4.5\n60.8,14.2\n85.4,38.7\n195.3,112.4\n"
-                "480.2,195.1\n820.5,142.3\n1050.4,72.8\n1180.1,38.2\n1240.3,18.5\n",
-                "eis_modified_template.csv",
-                "⬇️ Download EIS Template"
-            )
-            _eis_mod_up = st.file_uploader("Modified EIS CSV", type="csv", key="eis_mod_nyquist")
-            if _eis_mod_up:
-                try:
-                    _em_df = pd.read_csv(_eis_mod_up)
-                    _ecols2 = [c.lower() for c in _em_df.columns]
-                    _zr_i2  = next((i for i,c in enumerate(_ecols2) if "zre" in c or "z_real" in c or "re" in c), 0)
-                    _zi_i2  = next((i for i,c in enumerate(_ecols2) if "zim" in c or "z_imag" in c or "-z" in c or "im" in c), 1)
-                    _eis_data["Modified"] = (_em_df.iloc[:, _zr_i2].values, _em_df.iloc[:, _zi_i2].values)
-                    st.success(f"✓ {len(_em_df)} frequency points")
-                except Exception as _e:
-                    st.error(str(_e))
-
-        st.markdown("**Rct values (from equivalent circuit fit)**")
-        # ── Auto-fill Rct from saved EIS analysis ──────────────
+        # ── EIS modülünden Rct otomatik doldurma ───────────────
         _eis_saved = _cur().get("analyses", {}).get("eis", {})
-        _eis_rct_list = _eis_saved.get("metrics", {}).get("Rct (Ω)", [])
-        _eis_electrodes = _eis_saved.get("metrics", {}).get("electrodes", [])
-        if _eis_rct_list and len(_eis_rct_list) >= 1:
-            # Try to identify bare/modified by electrode filename
-            def _is_bare(name: str) -> bool:
-                return any(k in name.lower() for k in ("bare","gce","blank","ref","unmod"))
-            if len(_eis_rct_list) >= 2 and _eis_electrodes:
-                _bare_idx = next((i for i, n in enumerate(_eis_electrodes) if _is_bare(n)), 0)
-                _mod_idx  = next((i for i, n in enumerate(_eis_electrodes) if not _is_bare(n)),
-                                 1 if len(_eis_electrodes) > 1 else 0)
-                _auto_rct_bare = float(_eis_rct_list[_bare_idx])
-                _auto_rct_mod  = float(_eis_rct_list[_mod_idx])
-                _rct_label = (f"🔗 EIS analizinden otomatik alındı — "
-                              f"{_eis_electrodes[_bare_idx]} → Bare, "
-                              f"{_eis_electrodes[_mod_idx]} → Modified")
-            elif len(_eis_rct_list) == 1:
-                _auto_rct_bare = float(_eis_rct_list[0])
-                _auto_rct_mod  = 0.0
-                _rct_label = "🔗 EIS analizinden 1 elektrot alındı — Modified değeri elle girin"
+        _eis_rct_list  = _eis_saved.get("metrics", {}).get("Rct (Ω)", [])
+        _eis_elec_list = _eis_saved.get("metrics", {}).get("electrodes", [])
+        if _eis_rct_list and len(_eis_rct_list) == _n_steps:
+            if st.button(t("surface.summary.autofill_btn"), key="eis_autofill_btn"):
+                for _ai, _rv in enumerate(_eis_rct_list):
+                    st.session_state[f"surf_rct_{_ai}"] = float(_rv)
+            st.caption(t("surface.summary.autofill_ok").format(len(_eis_rct_list)))
+        elif _eis_rct_list:
+            st.caption(t("surface.summary.autofill_mismatch").format(len(_eis_rct_list), _n_steps))
+
+        # ── Rct ve Ipa giriş alanları (her adım için bir sütun) ─
+        _rct_inp_cols = st.columns(_n_steps)
+        _ipa_inp_cols = st.columns(_n_steps)
+        _ipc_inp_cols = st.columns(_n_steps)
+
+        _rct_steps: list[float] = []
+        _ipa_steps: list[float] = []
+        _ipc_steps: list[float] = []
+
+        for _si in range(_n_steps):
+            _clr = _STEP_COLORS[_si]
+            _rct_steps.append(_rct_inp_cols[_si].number_input(
+                t("surface.summary.rct_lbl").format(_step_names[_si]),
+                value=float(st.session_state.get(f"surf_rct_{_si}", 0.0)),
+                min_value=0.0, format="%.1f",
+                key=f"surf_rct_{_si}",
+            ))
+            _ipa_steps.append(_ipa_inp_cols[_si].number_input(
+                t("surface.summary.ipa_lbl").format(_step_names[_si]),
+                value=float(st.session_state.get(f"surf_ipa_{_si}", 0.0)),
+                min_value=0.0, format="%.3f",
+                key=f"surf_ipa_{_si}",
+            ))
+            _ipc_steps.append(_ipc_inp_cols[_si].number_input(
+                t("surface.summary.ipc_lbl").format(_step_names[_si]),
+                value=float(st.session_state.get(f"surf_ipc_{_si}", 0.0)),
+                min_value=0.0, format="%.3f",
+                key=f"surf_ipc_{_si}",
+            ))
+
+        # ── Özet tablo ──────────────────────────────────────────
+        _rct_valid = [v for v in _rct_steps if v > 0]
+        _ipa_valid = [v for v in _ipa_steps if v > 0]
+
+        if _rct_valid or _ipa_valid:
+            st.markdown("---")
+            st.markdown(t("surface.summary.table_title"))
+            _col_step  = t("surface.summary.col_step")
+            _col_rct   = t("surface.summary.col_rct")
+            _col_drct  = t("surface.summary.col_drct")
+            _col_ipa   = t("surface.summary.col_ipa")
+            _col_dipa  = t("surface.summary.col_dipa")
+            _col_ratio = t("surface.summary.col_ratio")
+            _ref_lbl   = t("surface.summary.ref")
+            _summary_rows = []
+            _rct_ref = _rct_steps[0] if _rct_steps[0] > 0 else None
+            _ipa_ref = _ipa_steps[0] if _ipa_steps[0] > 0 else None
+            for _si, _sname in enumerate(_step_names):
+                _r = {_col_step: _sname}
+                if _rct_steps[_si] > 0:
+                    _r[_col_rct] = f"{_rct_steps[_si]:.1f}"
+                    if _rct_ref and _si > 0:
+                        _r[_col_drct] = f"{(_rct_steps[_si] - _rct_ref) / _rct_ref * 100:+.1f}%"
+                    elif _si == 0:
+                        _r[_col_drct] = _ref_lbl
+                else:
+                    _r[_col_rct] = "—"
+                    _r[_col_drct] = "—"
+                if _ipa_steps[_si] > 0:
+                    _r[_col_ipa] = f"{_ipa_steps[_si]:.3f}"
+                    if _ipa_ref and _si > 0:
+                        _r[_col_dipa] = f"{(_ipa_steps[_si] - _ipa_ref) / _ipa_ref * 100:+.1f}%"
+                    elif _si == 0:
+                        _r[_col_dipa] = _ref_lbl
+                else:
+                    _r[_col_ipa] = "—"
+                    _r[_col_dipa] = "—"
+                if _ipa_steps[_si] > 0 and _ipc_steps[_si] > 0:
+                    _r[_col_ratio] = f"{_ipc_steps[_si] / _ipa_steps[_si]:.3f}"
+                _summary_rows.append(_r)
+            st.dataframe(pd.DataFrame(_summary_rows).set_index(_col_step), use_container_width=True)
+
+            # ── Bar chart: Rct progression ──────────────────────
+            import matplotlib.pyplot as plt
+            _rct_plot = [(n, v) for n, v in zip(_step_names, _rct_steps) if v > 0]
+            _ipa_plot = [(n, v) for n, v in zip(_step_names, _ipa_steps) if v > 0]
+
+            if _rct_plot and _ipa_plot:
+                _figs, (_ax_r, _ax_i) = plt.subplots(1, 2, figsize=(10, 4))
+            elif _rct_plot:
+                _figs, _ax_r = plt.subplots(1, 1, figsize=(6, 4)); _ax_i = None
+            elif _ipa_plot:
+                _figs, _ax_i = plt.subplots(1, 1, figsize=(6, 4)); _ax_r = None
             else:
-                _auto_rct_bare = _auto_rct_mod = 0.0
-                _rct_label = ""
-            if _auto_rct_bare > 0 and st.session_state.get("rct_bare", 0.0) == 0.0:
-                st.session_state["rct_bare"] = _auto_rct_bare
-            if _auto_rct_mod > 0 and st.session_state.get("rct_mod", 0.0) == 0.0:
-                st.session_state["rct_mod"] = _auto_rct_mod
-            if _rct_label:
-                st.caption(_rct_label)
-        # ───────────────────────────────────────────────────────
-        _rc1, _rc2 = st.columns(2)
-        _rct_bare = _rc1.number_input("Rct – Bare GCE (Ω)", value=0.0, min_value=0.0, format="%.1f", key="rct_bare",
-                                       help="Charge-transfer resistance of the unmodified electrode from Randles equivalent circuit fit. Rct(bare) >> Rct(modified) means the modifier accelerates electron transfer.")
-        _rct_mod  = _rc2.number_input("Rct – Modified (Ω)",  value=0.0, min_value=0.0, format="%.1f", key="rct_mod",
-                                       help="Charge-transfer resistance after surface modification. A lower value indicates improved electrocatalytic activity. The ratio Rct(bare)/Rct(modified) quantifies the enhancement.")
+                _figs = None; _ax_r = _ax_i = None
+
+            if _rct_plot and _ax_r is not None:
+                _rn, _rv = zip(*_rct_plot)
+                _bars_r = _ax_r.bar(range(len(_rn)), _rv,
+                                     color=[_STEP_COLORS[_step_names.index(n)] for n in _rn],
+                                     edgecolor="white", linewidth=0.8)
+                _ax_r.set_xticks(range(len(_rn)))
+                _ax_r.set_xticklabels(_rn, rotation=20, ha="right", fontsize=9)
+                _ax_r.set_ylabel("Rct (Ω)", fontsize=10)
+                _ax_r.set_title(t("surface.summary.chart_rct"), fontsize=11, fontweight="bold")
+                for _b, _v in zip(_bars_r, _rv):
+                    _ax_r.text(_b.get_x() + _b.get_width()/2, _b.get_height() * 1.02,
+                               f"{_v:.0f}", ha="center", va="bottom", fontsize=8)
+            if _ipa_plot and _ax_i is not None:
+                _in_, _iv = zip(*_ipa_plot)
+                _bars_i = _ax_i.bar(range(len(_in_)), _iv,
+                                     color=[_STEP_COLORS[_step_names.index(n)] for n in _in_],
+                                     edgecolor="white", linewidth=0.8)
+                _ax_i.set_xticks(range(len(_in_)))
+                _ax_i.set_xticklabels(_in_, rotation=20, ha="right", fontsize=9)
+                _ax_i.set_ylabel("Ipa (µA)", fontsize=10)
+                _ax_i.set_title(t("surface.summary.chart_ipa"), fontsize=11, fontweight="bold")
+                for _b, _v in zip(_bars_i, _iv):
+                    _ax_i.text(_b.get_x() + _b.get_width()/2, _b.get_height() * 1.02,
+                               f"{_v:.3f}", ha="center", va="bottom", fontsize=8)
+            if _figs:
+                plt.tight_layout()
+                st.pyplot(_figs)
+                plt.close(_figs)
+
+            # ── CSV indirme ─────────────────────────────────────
+            _metrics_csv_btn(
+                {row[_col_step]: row for row in _summary_rows},
+                "surface_summary.csv"
+            )
+
+    # ── Tab 1: EIS Nyquist ───────────────────────────────────────────────────
+    with _surf_tabs[1]:
+        st.markdown(t("surface.eis.title"))
+        st.caption(t("surface.eis.caption"))
+
+        _eis_data: dict = {}
+        _eis_step_cols = st.columns(min(_n_steps, 3))
+        for _si in range(_n_steps):
+            _ecol = _eis_step_cols[_si % 3]
+            with _ecol:
+                st.markdown(f"**{_step_names[_si]}**")
+                _eu = st.file_uploader(
+                    f"EIS CSV — {_step_names[_si]}",
+                    type="csv",
+                    key=f"eis_step_up_{_si}",
+                    label_visibility="collapsed"
+                )
+                if _eu:
+                    try:
+                        _edf = pd.read_csv(_eu)
+                        _ecols = [c.lower() for c in _edf.columns]
+                        _zr_i = next((i for i,c in enumerate(_ecols) if "zre" in c or "z_real" in c or "re" in c), 0)
+                        _zi_i = next((i for i,c in enumerate(_ecols) if "zim" in c or "z_imag" in c or "-z" in c or "im" in c), 1)
+                        _eis_data[_step_names[_si]] = (_edf.iloc[:, _zr_i].values, _edf.iloc[:, _zi_i].values)
+                        st.success(f"✓ {len(_edf)} pts")
+                    except Exception as _e:
+                        st.error(str(_e))
 
         if _eis_data:
             import matplotlib.pyplot as plt
             _fig_eis2, _ax_eis2 = plt.subplots(figsize=(7, 5))
-            _eis_colors = ["#2c3e50", "#e74c3c"]
-            for (_lbl, (_zr, _zi)), _col in zip(_eis_data.items(), _eis_colors):
+            for (_lbl, (_zr, _zi)), _col in zip(_eis_data.items(),
+                                                  [_STEP_COLORS[_step_names.index(l)] for l in _eis_data]):
                 _ax_eis2.plot(_zr, _zi, "o-", color=_col, markersize=4, linewidth=1.5, label=_lbl)
             _ax_eis2.set_xlabel("Z$_{real}$ (Ω)", fontsize=11)
             _ax_eis2.set_ylabel("-Z$_{imag}$ (Ω)", fontsize=11)
-            _ax_eis2.set_title("EIS Nyquist — Surface Comparison", fontsize=12, fontweight="bold")
+            _ax_eis2.set_title("EIS Nyquist — Modification Steps", fontsize=12, fontweight="bold")
             _ax_eis2.set_aspect("equal", adjustable="box")
             _ax_eis2.legend(fontsize=9)
             plt.tight_layout()
             st.pyplot(_fig_eis2)
             plt.close(_fig_eis2)
+        else:
+            st.info(t("surface.eis.no_data"))
 
-        if _rct_bare > 0 and _rct_mod > 0:
-            _rct_ratio = _rct_bare / _rct_mod
-            _mc1b, _mc2b, _mc3b = st.columns(3)
-            _mc1b.metric("Rct Bare (Ω)", f"{_rct_bare:.1f}")
-            _mc2b.metric("Rct Modified (Ω)", f"{_rct_mod:.1f}")
-            _mc3b.metric("Rct Ratio (Bare/Mod)", f"{_rct_ratio:.2f}×")
-            if _rct_mod < _rct_bare:
-                st.success("✅ Modified electrode shows lower Rct → improved electron transfer kinetics")
-            else:
-                st.info("ℹ️ Modified electrode shows higher Rct (expected for barrier-layer configurations)")
-
-    # ── CV Comparison ─────────────────────────────────────────
+    # ── Tab 2: CV Karşılaştırma ──────────────────────────────────────────────
     with _surf_tabs[2]:
-        st.markdown("#### CV Comparison — Bare vs Modified")
-        st.caption("Upload a CSV with potential (V) and current (µA) columns for each electrode, "
-                   "or enter anodic/cathodic peak currents manually.")
+        st.markdown(t("surface.cv.title"))
+        st.caption(t("surface.cv.caption"))
 
-        _cv_col1, _cv_col2 = st.columns(2)
-        _cv_data = {}
-        with _cv_col1:
-            st.markdown("**Bare GCE**")
-            _csv_template_btn(
-                "Potential_V,Current_uA\n"
-                "-0.6,1.42\n-0.5,0.95\n-0.4,0.48\n-0.3,-0.12\n-0.2,-0.65\n"
-                "-0.1,-1.08\n0.0,-1.35\n0.1,-1.48\n0.2,-1.42\n0.3,-1.21\n"
-                "0.4,-0.88\n0.5,-0.42\n0.6,-0.08\n",
-                "cv_bare_template.csv",
-                "⬇️ Download CV Template"
-            )
-            _cv_bare_up = st.file_uploader("Bare GCE CV CSV", type="csv", key="cv_bare_surf")
-            if _cv_bare_up:
-                try:
-                    _cvb_df = pd.read_csv(_cv_bare_up)
-                    _cvc1 = [c.lower() for c in _cvb_df.columns]
-                    _vci  = next((i for i,c in enumerate(_cvc1) if "pot" in c or "v" in c or "e" in c), 0)
-                    _ici  = next((i for i,c in enumerate(_cvc1) if "curr" in c or "i" in c or "µa" in c or "ua" in c or "a" in c), 1)
-                    _cv_data["Bare GCE"] = (_cvb_df.iloc[:,_vci].values, _cvb_df.iloc[:,_ici].values)
-                    st.success(f"✓ {len(_cvb_df)} points")
-                except Exception as _e: st.error(str(_e))
-        with _cv_col2:
-            st.markdown("**Modified Electrode**")
-            _csv_template_btn(
-                "Potential_V,Current_uA\n"
-                "-0.6,3.85\n-0.5,2.61\n-0.4,1.32\n-0.3,-0.31\n-0.2,-1.78\n"
-                "-0.1,-2.95\n0.0,-3.68\n0.1,-4.02\n0.2,-3.87\n0.3,-3.31\n"
-                "0.4,-2.42\n0.5,-1.15\n0.6,-0.21\n",
-                "cv_modified_template.csv",
-                "⬇️ Download CV Template"
-            )
-            _cv_mod_up = st.file_uploader("Modified CV CSV", type="csv", key="cv_mod_surf")
-            if _cv_mod_up:
-                try:
-                    _cvm_df = pd.read_csv(_cv_mod_up)
-                    _cvc2 = [c.lower() for c in _cvm_df.columns]
-                    _vci2  = next((i for i,c in enumerate(_cvc2) if "pot" in c or "v" in c or "e" in c), 0)
-                    _ici2  = next((i for i,c in enumerate(_cvc2) if "curr" in c or "i" in c or "µa" in c or "ua" in c or "a" in c), 1)
-                    _cv_data["Modified"] = (_cvm_df.iloc[:,_vci2].values, _cvm_df.iloc[:,_ici2].values)
-                    st.success(f"✓ {len(_cvm_df)} points")
-                except Exception as _e: st.error(str(_e))
+        _cv_data: dict = {}
+        _cv_step_cols = st.columns(min(_n_steps, 3))
+        for _si in range(_n_steps):
+            _ccol = _cv_step_cols[_si % 3]
+            with _ccol:
+                st.markdown(f"**{_step_names[_si]}**")
+                _cu = st.file_uploader(
+                    f"CV CSV — {_step_names[_si]}",
+                    type="csv",
+                    key=f"cv_step_up_{_si}",
+                    label_visibility="collapsed"
+                )
+                if _cu:
+                    try:
+                        _cdf = pd.read_csv(_cu)
+                        _ccols = [c.lower() for c in _cdf.columns]
+                        _vci = next((i for i,c in enumerate(_ccols) if "pot" in c or "v" in c or "e" in c), 0)
+                        _ici = next((i for i,c in enumerate(_ccols) if "curr" in c or "i" in c or "µa" in c or "ua" in c or "a" in c), 1)
+                        _cv_data[_step_names[_si]] = (_cdf.iloc[:,_vci].values, _cdf.iloc[:,_ici].values)
+                        st.success(f"✓ {len(_cdf)} pts")
+                    except Exception as _e:
+                        st.error(str(_e))
 
         if _cv_data:
             import matplotlib.pyplot as plt
             _fig_cv2, _ax_cv2 = plt.subplots(figsize=(8, 5))
-            _cv_colors2 = ["#2c3e50", "#e74c3c"]
-            for (_lbl, (_vv, _ii)), _col in zip(_cv_data.items(), _cv_colors2):
+            for (_lbl, (_vv, _ii)), _col in zip(_cv_data.items(),
+                                                  [_STEP_COLORS[_step_names.index(l)] for l in _cv_data]):
                 _ax_cv2.plot(_vv, _ii, color=_col, linewidth=2, label=_lbl)
             _ax_cv2.set_xlabel("Potential (V)", fontsize=11)
             _ax_cv2.set_ylabel("Current (µA)", fontsize=11)
-            _ax_cv2.set_title("CV — Bare GCE vs Modified Electrode", fontsize=12, fontweight="bold")
+            _ax_cv2.set_title(t("surface.cv.title").lstrip("#### "), fontsize=12, fontweight="bold")
             _ax_cv2.axhline(0, color="gray", linewidth=0.6, linestyle="--")
             _ax_cv2.legend(fontsize=9)
             plt.tight_layout()
             st.pyplot(_fig_cv2)
             plt.close(_fig_cv2)
+        else:
+            st.info(t("surface.cv.no_data"))
 
-        st.markdown("**Peak current comparison (manual entry):**")
-        _pcc1, _pcc2 = st.columns(2)
-        _pcc3, _pcc4 = st.columns(2)
-        _ipa_bare = _pcc1.number_input("Ipa – Bare (µA)", value=0.0, format="%.3f", key="surf_ipa_bare",
-                                        help="Anodic (oxidation) peak current of the unmodified electrode in the probe solution (e.g. [Fe(CN)₆]³⁻). Enter as a positive value.")
-        _ipa_mod  = _pcc2.number_input("Ipa – Modified (µA)", value=0.0, format="%.3f", key="surf_ipa_mod",
-                                        help="Anodic peak current after surface modification. Enhancement = Ipa(modified)/Ipa(bare) × 100%. Values > 100% indicate improved electron transfer kinetics.")
-        _ipc_bare = _pcc3.number_input("Ipc – Bare (µA)", value=0.0, format="%.3f", key="surf_ipc_bare",
-                                        help="Cathodic (reduction) peak current of the bare electrode. Enter as a positive value (absolute).")
-        _ipc_mod  = _pcc4.number_input("Ipc – Modified (µA)", value=0.0, format="%.3f", key="surf_ipc_mod",
-                                        help="Cathodic peak current after modification. The Ipc/Ipa ratio should be close to 1.0 for a reversible redox process.")
-        if _ipa_bare > 0 and _ipa_mod > 0:
-            _enhancement = (_ipa_mod - _ipa_bare) / _ipa_bare * 100
-            _m1s, _m2s, _m3s = st.columns(3)
-            _m1s.metric("Ipa Bare (µA)", f"{_ipa_bare:.3f}")
-            _m2s.metric("Ipa Modified (µA)", f"{_ipa_mod:.3f}")
-            _m3s.metric("Signal Enhancement", f"{_enhancement:+.1f}%",
-                        delta=f"{_enhancement:+.1f}%",
-                        delta_color="normal" if _enhancement > 0 else "inverse")
-            if _enhancement > 0:
-                st.success(f"✅ Modified electrode shows {_enhancement:.1f}% higher peak current → enhanced electrocatalytic activity")
-            _metrics_csv_btn({
-                "Ipa Bare (µA)": f"{_ipa_bare:.3f}",
-                "Ipa Modified (µA)": f"{_ipa_mod:.3f}",
-                "Ipc Bare (µA)": f"{_ipc_bare:.3f}",
-                "Ipc Modified (µA)": f"{_ipc_mod:.3f}",
-                "Signal Enhancement": f"{_enhancement:+.1f}%",
-            }, "surface_cv_metrics.csv")
+    # ── Tab 3: SEM Görüntüleri ───────────────────────────────────────────────
+    with _surf_tabs[3]:
+        st.markdown(t("surface.sem.title"))
+        st.caption(t("surface.sem.caption"))
+
+        _sem_files: list = []
+        _sem_step_cols = st.columns(_n_steps)
+        for _si, _scol in enumerate(_sem_step_cols):
+            with _scol:
+                st.markdown(f"**{_step_names[_si]}**")
+                _simg = st.file_uploader(
+                    f"SEM — {_step_names[_si]}",
+                    type=["png","jpg","jpeg","tif","tiff"],
+                    key=f"sem_step_up_{_si}",
+                    label_visibility="collapsed"
+                )
+                if _simg:
+                    st.image(_simg, caption=_step_names[_si], use_container_width=True)
+                    _sem_files.append(_simg)
+
+        _sem_note = st.text_area(
+            t("surface.sem.note_lbl"),
+            height=90,
+            key="sem_note",
+            placeholder=t("surface.sem.note_ph")
+        )
+        if _sem_note:
+            st.info(f"📝 {_sem_note}")
 
     # ── AI Interpretation ────────────────────────────────────────────────────
     st.divider()
-    st.markdown("### 🤖 AI Interpretation")
-    st.caption("Generate a publication-ready interpretation of the surface characterization results.")
+    st.markdown(t("surface.ai_section"))
+    st.caption(t("surface.ai_caption"))
 
-    # Mevcut metriklerden AI için özet dict oluştur
-    _surf_ai_metrics = {}
-    _rct_b_ai = st.session_state.get("rct_bare", 0.0)
-    _rct_m_ai = st.session_state.get("rct_mod",  0.0)
-    if _rct_b_ai > 0 and _rct_m_ai > 0:
-        _surf_ai_metrics["Rct Bare (Ω)"]          = round(_rct_b_ai, 2)
-        _surf_ai_metrics["Rct Modified (Ω)"]       = round(_rct_m_ai, 2)
-        _surf_ai_metrics["Rct Ratio (Bare/Mod)"]   = round(_rct_b_ai / _rct_m_ai, 2)
-    _ipa_b_ai = st.session_state.get("surf_ipa_bare", 0.0)
-    _ipa_m_ai = st.session_state.get("surf_ipa_mod",  0.0)
-    if _ipa_b_ai > 0 and _ipa_m_ai > 0:
-        _surf_ai_metrics["Ipa Bare (µA)"]          = round(_ipa_b_ai, 3)
-        _surf_ai_metrics["Ipa Modified (µA)"]      = round(_ipa_m_ai, 3)
-        _surf_ai_metrics["Signal Enhancement"]     = f"{(_ipa_m_ai - _ipa_b_ai) / _ipa_b_ai * 100:+.1f}%"
+    # Build multi-step metrics dict for AI
+    _ai_steps = []
+    for _si, _sname in enumerate(_step_names):
+        _sr: dict = {"name": _sname}
+        if _rct_steps[_si] > 0: _sr["Rct"] = round(_rct_steps[_si], 2)
+        if _ipa_steps[_si] > 0: _sr["Ipa"] = round(_ipa_steps[_si], 3)
+        if _ipc_steps[_si] > 0: _sr["Ipc"] = round(_ipc_steps[_si], 3)
+        _ai_steps.append(_sr)
+
+    _surf_ai_metrics: dict = {}
+    _any_data = any(_sr.get("Rct") or _sr.get("Ipa") for _sr in _ai_steps)
+    if _any_data:
+        _surf_ai_metrics["steps"] = _ai_steps
+
     _sem_note_ai = st.session_state.get("sem_note", "")
     if _sem_note_ai:
         _surf_ai_metrics["SEM observation"] = _sem_note_ai
-    # SEM görüntüsü yüklenmiş ama not girilmemişse yine de metriğe ekle
-    _has_sem_bare = _sem_bare is not None
-    _has_sem_mod  = _sem_mod  is not None
-    if (_has_sem_bare or _has_sem_mod) and "SEM observation" not in _surf_ai_metrics:
-        _sem_imgs = []
-        if _has_sem_bare: _sem_imgs.append("bare electrode")
-        if _has_sem_mod:  _sem_imgs.append("modified electrode")
-        _surf_ai_metrics["SEM images available"] = ", ".join(_sem_imgs)
-    # Flag: actual SEM image files are being sent — tell the prompt to do morphology analysis
-    if _has_sem_bare or _has_sem_mod:
+    if _sem_files:
         _surf_ai_metrics["has_sem_images"] = True
+        _surf_ai_metrics["SEM steps"] = [_step_names[_si] for _si in range(_n_steps)
+                                          if st.session_state.get(f"sem_step_up_{_si}") is not None]
+
+    # Also keep legacy keys for backward compat with old projects
+    if _rct_steps[0] > 0:    _surf_ai_metrics["Rct Bare (Ω)"]    = round(_rct_steps[0], 2)
+    if len(_rct_steps) > 1 and _rct_steps[-1] > 0:
+        _surf_ai_metrics["Rct Modified (Ω)"] = round(_rct_steps[-1], 2)
+        if _rct_steps[0] > 0:
+            _surf_ai_metrics["Rct Ratio (Bare/Mod)"] = round(_rct_steps[0] / _rct_steps[-1], 2)
+    if _ipa_steps[0] > 0:    _surf_ai_metrics["Ipa Bare (µA)"]   = round(_ipa_steps[0], 3)
+    if len(_ipa_steps) > 1 and _ipa_steps[-1] > 0:
+        _surf_ai_metrics["Ipa Modified (µA)"] = round(_ipa_steps[-1], 3)
+        if _ipa_steps[0] > 0:
+            _surf_ai_metrics["Signal Enhancement"] = f"{(_ipa_steps[-1] - _ipa_steps[0]) / _ipa_steps[0] * 100:+.1f}%"
 
     if not _surf_ai_metrics:
-        st.info("💡 EIS veya CV verisi girin (Rct / Ipa alanlarını doldurun) ya da SEM gözlemini yazın — ardından AI yorumu üretebilirsiniz.")
+        st.info(t("surface.ai_no_data"))
     else:
-        # Mevcut metrikleri göster
-        with st.expander("📊 Metrics sent to AI", expanded=False):
+        with st.expander(t("surface.ai_metrics"), expanded=False):
             for _k, _v in _surf_ai_metrics.items():
-                st.write(f"**{_k}:** {_v}")
-        _surf_sem_files = [img for img in [_sem_bare, _sem_mod] if img is not None]
-        if _surf_sem_files:
-            st.caption(f"🖼️ {len(_surf_sem_files)} SEM görüntüsü AI'ya gönderilecek")
+                if _k == "steps":
+                    st.write("**steps:**")
+                    st.dataframe(pd.DataFrame(_v).set_index("name"), use_container_width=True)
+                else:
+                    st.write(f"**{_k}:** {_v}")
+        if _sem_files:
+            st.caption(t("surface.ai_sem_note").format(len(_sem_files)))
         _ai_interpret_btn(
             "surf",
             interpret_surface,
@@ -3768,17 +3869,17 @@ elif page == "🔬  Surface Characterization":
              "electrode_name": st.session_state.get("surf_electrode", "Modified Electrode")},
             result_key="surf_interp",
             btn_key="ai_surf_inline",
-            images=_surf_sem_files,
+            images=_sem_files if _sem_files else None,
         )
         if st.session_state.get("surf_interp"):
-            st.markdown("#### 📝 AI Commentary")
+            st.markdown(t("surface.ai_result"))
             st.markdown(st.session_state["surf_interp"])
 
 # ═══════════════════════════════════════════════════════════
 # ⚡  DPV — SENSOR CALIBRATION
 # ═══════════════════════════════════════════════════════════
 elif page == "⚡  DPV — Sensor Calibration":
-    st.title("⚡ DPV Sensor Calibration")
+    st.title(t("dpv.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
     st.markdown(
         "Upload one DPV file per concentration. The app auto-detects the peak current "
@@ -3825,14 +3926,14 @@ elif page == "⚡  DPV — Sensor Calibration":
 
     # ── Settings row ────────────────────────────────────────
     _dset1, _dset2, _dset3, _dset4 = st.columns([1,1,1,1])
-    _dpv_emin   = _dset1.number_input("Peak window E min (V)", value=0.0,  format="%.3f", key="dpv_emin")
-    _dpv_emax   = _dset2.number_input("Peak window E max (V)", value=0.8,  format="%.3f", key="dpv_emax")
-    _dpv_ptype  = _dset3.selectbox("Peak type", ["anodic (max)", "cathodic (min)"], key="dpv_ptype")
+    _dpv_emin   = _dset1.number_input(t("dpv.emin"), value=0.0,  format="%.3f", key="dpv_emin")
+    _dpv_emax   = _dset2.number_input(t("dpv.emax"), value=0.8,  format="%.3f", key="dpv_emax")
+    _dpv_ptype  = _dset3.selectbox(t("dpv.peak_type"), ["anodic (max)", "cathodic (min)"], key="dpv_ptype")
     _CONC_UNITS = ["µM","nM","mM","mg/L","µg/L","ng/mL","mol/L"]
-    _dpv_unit   = _dset4.selectbox("Concentration unit", _CONC_UNITS, key="dpv_unit")
+    _dpv_unit   = _dset4.selectbox(t("dpv.conc_unit"), _CONC_UNITS, key="dpv_unit")
     _peak_type  = "anodic" if "anodic" in _dpv_ptype else "cathodic"
 
-    _dpv_analyte = st.text_input("Analyte name", value=st.session_state.get("dpv_analyte",""), key="dpv_analyte")
+    _dpv_analyte = st.text_input(t("dpv.analyte"), value=st.session_state.get("dpv_analyte",""), key="dpv_analyte")
 
     # ── ECSA from CV (optional) for sensitivity per cm² ────
     _dpv_ecsa = None
@@ -3845,9 +3946,9 @@ elif page == "⚡  DPV — Sensor Calibration":
     st.markdown("---")
 
     # ── File uploader ────────────────────────────────────────
-    st.markdown("#### 1. Upload DPV files (one per concentration)")
+    st.markdown(t("dpv.upload_header"))
     _dpv_files = st.file_uploader(
-        "Select all DPV CSV files at once",
+        t("dpv.upload_lbl"),
         type=["csv","txt","dat"],
         accept_multiple_files=True,
         key="dpv_files_up",
@@ -3859,7 +3960,7 @@ elif page == "⚡  DPV — Sensor Calibration":
     _dpv_names: list[str]   = []
 
     if _dpv_files:
-        st.markdown("#### 2. Assign concentrations & verify peaks")
+        st.markdown(t("dpv.assign_header"))
         _n = len(_dpv_files)
         _cols_hdr = st.columns([3, 2, 2])
         _cols_hdr[0].markdown("**File**")
@@ -3887,9 +3988,9 @@ elif page == "⚡  DPV — Sensor Calibration":
                 _parse_errors.append(str(_pe))
 
     # ── Manual table fallback ────────────────────────────────
-    with st.expander("📝 Or enter data manually (no files needed)", expanded=not _dpv_files):
+    with st.expander(t("dpv.manual_expander"), expanded=not _dpv_files):
         st.markdown(f"Enter concentration ({_dpv_unit}) and peak current (µA) pairs:")
-        _n_rows = st.number_input("Number of points", min_value=3, max_value=30, value=6, key="dpv_nrows_manual")
+        _n_rows = st.number_input(t("dpv.n_points"), min_value=3, max_value=30, value=6, key="dpv_nrows_manual")
         _man_concs, _man_ipa = [], []
         _mcols = st.columns(2)
         for _mi in range(int(_n_rows)):
@@ -3909,7 +4010,7 @@ elif page == "⚡  DPV — Sensor Calibration":
     _can_run = len(_dpv_concs) >= 3 and all(c > 0 for c in _dpv_concs)
     if _can_run:
         st.markdown("---")
-        st.markdown("#### 3. Calibration curve & results")
+        st.markdown(t("dpv.calib_header"))
         import numpy as np
         from scipy import stats as _stats
         _x = np.array(_dpv_concs)
@@ -4027,7 +4128,7 @@ elif page == "⚡  DPV — Sensor Calibration":
 
         # ── AI interpretation ────────────────────────────────
         st.markdown("---")
-        st.markdown("#### 4. AI Interpretation")
+        st.markdown(t("dpv.ai_header"))
         _ai_interpret_btn(
             "dpv",
             interpret_dpv_calibration,
@@ -4039,16 +4140,16 @@ elif page == "⚡  DPV — Sensor Calibration":
             st.markdown(st.session_state["dpv_interp"])
 
     elif _dpv_files or _dpv_concs:
-        st.info("💡 Assign concentrations to all files (must be > 0) and ensure at least 3 points.")
+        st.info(t("dpv.need_3pts"))
     else:
-        st.info("💡 Upload DPV CSV files above or enter data manually to begin.")
+        st.info(t("dpv.need_files"))
 
 
 # ═══════════════════════════════════════════════════════════
 # 🔧  DPV — OPTIMIZATION (OFAT)
 # ═══════════════════════════════════════════════════════════
 elif page == "🔧  DPV — Optimization":
-    st.title("🔧 DPV Parameter Optimization")
+    st.title(t("dpv_opt.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
     st.markdown(
         "One-factor-at-a-time (OFAT) optimization of DPV parameters. "
@@ -4075,7 +4176,7 @@ elif page == "🔧  DPV — Optimization":
 
     # ── Add new parameter scan ───────────────────────────────
     st.markdown("#### Add an optimization run")
-    _opt_sel = st.selectbox("Parameter to optimize", list(_OFAT_PARAMS.keys()), key="opt_param_sel")
+    _opt_sel = st.selectbox(t("dpv_opt.param_sel"), list(_OFAT_PARAMS.keys()), key="opt_param_sel")
     if _opt_sel == "Custom parameter…":
         _cust_col1, _cust_col2 = st.columns(2)
         _opt_name = _cust_col1.text_input("Parameter name", key="opt_custom_name",
@@ -4145,7 +4246,7 @@ elif page == "🔧  DPV — Optimization":
         st.plotly_chart(_fig_opt, use_container_width=True)
         st.success(f"⭐ Optimum: **{_opt_value} {_opt_unit}** → Ipa = **{_opt_ipa_best:.3f} µA**")
 
-        if st.button("💾 Save this optimization run", key="btn_save_opt"):
+        if st.button(t("dpv_opt.save_run"), key="btn_save_opt"):
             _existing = _cur().get("analyses", {}).get("dpvopt", {})
             _existing_params = _existing.get("params", {})
             _existing_params[_opt_name] = {
@@ -4238,7 +4339,7 @@ elif page == "🔧  DPV — Optimization":
 # 🧫  REAL SAMPLE ANALYSIS
 # ═══════════════════════════════════════════════════════════
 elif page == "🧫  Real Sample Analysis":
-    st.title("🧫 Real Sample Analysis")
+    st.title(t("real.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
     st.markdown(
         "Enter the known (spiked) and found (measured from calibration) concentrations "
@@ -4256,27 +4357,28 @@ elif page == "🧫  Real Sample Analysis":
 
     # Settings
     _rsc1, _rsc2, _rsc3 = st.columns(3)
-    _rs_analyte = _rsc1.text_input("Analyte", value=_dpv_saved.get("analyte",""), key="rs_analyte")
+    _rs_analyte = _rsc1.text_input(t("real.analyte"), value=_dpv_saved.get("analyte",""), key="rs_analyte")
     _UNITS2 = ["µM","nM","mM","mg/L","µg/L","ng/mL","mol/L"]
-    _rs_unit_sel = _rsc2.selectbox("Unit", _UNITS2,
+    _rs_unit_sel = _rsc2.selectbox(t("real.unit"), _UNITS2,
                                     index=_UNITS2.index(_rs_unit) if _rs_unit in _UNITS2 else 0,
                                     key="rs_unit_sel")
     _MATRIX_TYPES = ["Urine","Blood serum","Tap water","River water","Food extract",
                      "Pharmaceutical","Soil extract","Other"]
-    _rs_matrix = _rsc3.selectbox("Sample matrix", _MATRIX_TYPES, key="rs_matrix")
+    _rs_matrix = _rsc3.selectbox(t("real.matrix"), _MATRIX_TYPES, key="rs_matrix")
 
     st.markdown("---")
-    st.markdown("#### Sample data entry")
+    st.markdown(t("real.data_header"))
 
-    _n_samples = st.number_input("Number of samples", min_value=1, max_value=20, value=3, key="rs_n")
-    _input_mode = st.radio("Input mode", ["Concentration (direct)", "Current → back-calculate"],
+    _n_samples = st.number_input(t("real.n_samples"), min_value=1, max_value=20, value=3, key="rs_n")
+    _input_mode = st.radio(t("real.input_mode"),
+                            [t("real.mode_conc"), t("real.mode_curr")],
                             horizontal=True, key="rs_input_mode")
 
     _rs_known, _rs_found, _rs_labels = [], [], []
     _hdr1, _hdr2, _hdr3 = st.columns([2, 2, 2])
     _hdr1.markdown(f"**Sample label**")
     _hdr2.markdown(f"**Spiked / Known ({_rs_unit_sel})**")
-    _hdr3.markdown(f"**{'Found (' + _rs_unit_sel + ')' if _input_mode.startswith('Conc') else 'Measured Ipa (µA)'}**")
+    _hdr3.markdown(f"**{'Found (' + _rs_unit_sel + ')' if _input_mode == t('real.mode_conc') else 'Measured Ipa (µA)'}**")
 
     for _si in range(int(_n_samples)):
         _sc1, _sc2, _sc3 = st.columns([2, 2, 2])
@@ -4290,7 +4392,7 @@ elif page == "🧫  Real Sample Analysis":
         if _known > 0 and _meas != 0.0:
             _rs_known.append(_known)
             _rs_labels.append(_lbl)
-            if _input_mode.startswith("Current") and _rs_slope and abs(_rs_slope) > 0:
+            if _input_mode == t("real.mode_curr") and _rs_slope and abs(_rs_slope) > 0:
                 _found_c = (_meas - _rs_int) / _rs_slope
                 _rs_found.append(max(0.0, _found_c))
             else:
@@ -4304,7 +4406,7 @@ elif page == "🧫  Real Sample Analysis":
         _rsd      = float(np.std(_rec_arr, ddof=1) / np.mean(_rec_arr) * 100) if len(_rec_arr) > 1 else 0.0
 
         st.markdown("---")
-        st.markdown("#### Results")
+        st.markdown(t("real.results"))
 
         import pandas as pd
         _rs_df = pd.DataFrame({
@@ -4344,7 +4446,7 @@ elif page == "🧫  Real Sample Analysis":
 
         # AI
         st.markdown("---")
-        st.markdown("#### AI Interpretation")
+        st.markdown(t("real.ai_header"))
         _ai_interpret_btn(
             "realsample",
             interpret_real_sample,
@@ -4355,14 +4457,14 @@ elif page == "🧫  Real Sample Analysis":
         if st.session_state.get("rs_interp"):
             st.markdown(st.session_state["rs_interp"])
     else:
-        st.info("💡 Fill at least one row (spiked and found concentrations both > 0).")
+        st.info(t("real.no_rows"))
 
 
 # ═══════════════════════════════════════════════════════════
 # 📚  LITERATURE COMPARISON
 # ═══════════════════════════════════════════════════════════
 elif page == "📚  Literature Comparison":
-    st.title("📚 Literature Comparison Table")
+    st.title(t("lit.title").lstrip("## "))
     st.caption(f"Project: **{_cur().get('name','')}**")
     st.markdown(
         "Build the standard 'comparison with previously reported sensors' table required "
@@ -4421,8 +4523,8 @@ elif page == "📚  Literature Comparison":
                     else:
                         _ai_prov = "Claude"
                         _ai_key  = st.session_state.get("api_key", "")
-                    _spin_msg = ("🤖 AI ile analiz ediliyor (bu biraz uzun sürebilir)…"
-                                 if _ai_key else "Scopus / OpenAlex aranıyor…")
+                    _spin_msg = (("🤖 AI ile analiz ediliyor…" if get_lang()=="TR" else "🤖 Analysing with AI (this may take a moment)…")
+                                 if _ai_key else ("Scopus / OpenAlex aranıyor…" if get_lang()=="TR" else "Searching Scopus / OpenAlex…"))
                     with st.spinner(_spin_msg):
                         _fetched, _fstatus = _lf_mod.fetch_literature(
                             analyte=_fetch_analyte.strip(),
@@ -4445,19 +4547,27 @@ elif page == "📚  Literature Comparison":
                     elif _fetched:
                         _abs_n  = _fstatus.get("abstract_found", 0)
                         _tot_n  = _fstatus.get("count", len(_fetched))
-                        _ai_tag = f"🤖 **{_ai_prov}** ile analiz" if _ai_key else "⚡ regex"
+                        _ai_tag = (f"🤖 **{_ai_prov}** ile analiz" if get_lang()=="TR" else f"🤖 **{_ai_prov}** analysis") if _ai_key else "⚡ regex"
+                        _articles_lbl = "makale" if get_lang()=="TR" else "articles"
+                        _abstract_lbl = "abstract çekildi" if get_lang()=="TR" else "abstracts fetched"
                         st.success(
-                            f"✅ {_tot_n} makale bulundu (**{_fstatus.get('source','?')}**) — "
-                            f"{_abs_n}/{_tot_n} abstract çekildi · {_ai_tag}."
+                            f"✅ {_tot_n} {_articles_lbl} (**{_fstatus.get('source','?')}**) — "
+                            f"{_abs_n}/{_tot_n} {_abstract_lbl} · {_ai_tag}."
                         )
                         if not _ai_key:
                             st.info(
+                                "💡 AI analysis inactive — add your Claude/OpenAI key in the sidebar "
+                                "and fetch again. AI extracts LOD/LR/sensitivity/electrode values much more accurately."
+                                if get_lang()=="EN" else
                                 "💡 AI analiz aktif değil — sidebar'da Claude/OpenAI key girin "
                                 "ve tekrar fetch yapın. AI, LOD/LR/sensitivity/electrode değerlerini "
                                 "çok daha doğru çıkarır."
                             )
                         if _abs_n == 0:
                             st.warning(
+                                "⚠️ No abstracts fetched — the DOIs did not match in OpenAlex. "
+                                "Try OpenAlex-only mode."
+                                if get_lang()=="EN" else
                                 "⚠️ Hiç abstract çekilemedi — 'Abstract' kolonundaki ❌ olan "
                                 "makalelerin DOI'si OpenAlex'te eşleşmemiş demektir. "
                                 "OpenAlex only modunu deneyin."
@@ -4465,6 +4575,9 @@ elif page == "📚  Literature Comparison":
                         elif _abs_n < _tot_n:
                             _miss = _tot_n - _abs_n
                             st.info(
+                                f"ℹ️ {_miss} article(s) have no abstract (❌ in table). "
+                                "Values for those will be empty."
+                                if get_lang()=="EN" else
                                 f"ℹ️ {_miss} makalenin abstract'ı çekilemedi (tablo'da ❌). "
                                 "Bu makaleler için değerler boş kalacak."
                             )
@@ -4507,7 +4620,7 @@ elif page == "📚  Literature Comparison":
             _fd_show = _fd_show[_ordered]
             st.markdown(f"**{len(_fd_show)} papers fetched** — review and import:")
             st.dataframe(_fd_show, use_container_width=True, hide_index=True)
-            if st.button("📋 Import to table", key="lit_import_btn"):
+            if st.button(("📋 Tabloya aktar" if get_lang() == "TR" else "📋 Import to table"), key="lit_import_btn"):
                 st.session_state["lit_import_pending"] = True
                 st.rerun()
     # ─────────────────────────────────────────────────────────────────────────
@@ -4658,7 +4771,7 @@ elif page == "📚  Literature Comparison":
 # 📄  REPORT
 # ═══════════════════════════════════════════════════════════
 elif page == "📄  Report":
-    st.title("📄 Generate Publication Report")
+    st.title(t("report.title").lstrip("## "))
     proj = _cur()
     analyses = proj.get("analyses", {})
 
@@ -4667,7 +4780,9 @@ elif page == "📄  Report":
         st.caption(proj["notes"])
 
     if not analyses:
-        st.warning("No analyses found in this project. Run at least one module first.")
+        st.warning("No analyses found in this project. Run at least one module first."
+                   if get_lang() != "TR" else
+                   "Bu projede henüz analiz yok. Önce en az bir modülü çalıştırın.")
         st.stop()
 
     # ── Durum tablosu ────────────────────────────────────────
@@ -4725,10 +4840,12 @@ elif page == "📄  Report":
                   st.session_state.get("gemini_api_key",""))
     _report_provider = st.session_state.get("ai_provider", "Claude (Anthropic)")
 
-    st.markdown('<div class="sec">🤖 AI Module Interpretations</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="sec">🤖 {t("real.ai_section").lstrip("### 🤖 ")}</div>', unsafe_allow_html=True)
 
     if not _report_ak:
-        st.info("Enter an AI API key in the sidebar — you can generate interpretations for all modules here in one click.")
+        st.info("Enter an AI API key in the sidebar — you can generate interpretations for all modules here in one click."
+                if get_lang() != "TR" else
+                "Kenar çubuğuna bir AI API anahtarı girin — tüm modüller için yorumları burada tek tıkla oluşturabilirsiniz.")
     else:
         # Interp fonksiyonu + argüman eşlemesi
         _INTERP_MAP = {
@@ -4909,11 +5026,11 @@ elif page == "📄  Report":
                 proj["executive_summary"] = proj_sum.strip()
 
     st.divider()
-    st.markdown('<div class="sec">Generate Report</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="sec">{t("report.generate")}</div>', unsafe_allow_html=True)
 
     # ── Report type selector ──────────────────────────────────
     _rtype = st.radio(
-        "Report type",
+        t("report.type"),
         ["📋  Summary", "📄  Detailed"],
         horizontal=True,
         key="report_type_radio",
@@ -4936,9 +5053,9 @@ elif page == "📄  Report":
     gen_pdf  = col1.checkbox("PDF (.pdf)",   value=True)
     gen_docx = col2.checkbox("Word (.docx)", value=True)
 
-    if st.button("📄 Generate Report", type="primary", use_container_width=True):
+    if st.button(t("report.generate"), type="primary", use_container_width=True):
         if not gen_pdf and not gen_docx:
-            st.warning("Select at least one format.")
+            st.warning("Select at least one format." if get_lang() != "TR" else "En az bir format seçin.")
         else:
             with st.spinner("Building report…"):
                 # ── Collect new-module session-state results into project ──
