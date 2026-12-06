@@ -1528,7 +1528,22 @@ elif page == "🔵  EIS — Impedance":
                                      key=f"eis_l{i}")
                 p = os.path.join(tmpdir,f"eis_{i}.csv")
                 if f.name.lower().endswith((".xlsx", ".xls")):
-                    pd.read_excel(f).to_csv(p, index=False)
+                    _eis_tmp = pd.read_excel(f)
+                    _ec = [c.strip().lower() for c in _eis_tmp.columns]
+                    _fr = next((i2 for i2,c in enumerate(_ec) if 'freq' in c or c=='f'), None)
+                    _zr = next((i2 for i2,c in enumerate(_ec)
+                                if ("real" in c or "zr" in c or ("z'" in c and "z''" not in c))
+                                and "imag" not in c), None)
+                    _zi = next((i2 for i2,c in enumerate(_ec)
+                                if "imag" in c or "z''" in c or 'z"' in c or "zim" in c), None)
+                    if _fr is not None and _zr is not None and _zi is not None:
+                        pd.DataFrame({
+                            "Freq_Hz":    _eis_tmp.iloc[:,_fr].values,
+                            "Zreal_Ohm":  _eis_tmp.iloc[:,_zr].values,
+                            "Zimag_Ohm":  _eis_tmp.iloc[:,_zi].values,
+                        }).to_csv(p, index=False)
+                    else:
+                        _eis_tmp.to_csv(p, index=False)
                 else:
                     Path(p).write_bytes(f.getvalue())
                 file_dict[lbl]=p
@@ -3738,10 +3753,27 @@ elif page == "🔬  Surface Characterization":
                 if _eu:
                     try:
                         _edf = pd.read_excel(_eu) if _eu.name.lower().endswith((".xlsx", ".xls")) else pd.read_csv(_eu)
-                        _ecols = [c.lower() for c in _edf.columns]
-                        _zr_i = next((i for i,c in enumerate(_ecols) if "zre" in c or "z_real" in c or "re" in c), 0)
-                        _zi_i = next((i for i,c in enumerate(_ecols) if "zim" in c or "z_imag" in c or "-z" in c or "im" in c), 1)
-                        _eis_data[_step_names[_si]] = (_edf.iloc[:, _zr_i].values, _edf.iloc[:, _zi_i].values)
+                        _ecols = [c.strip().lower() for c in _edf.columns]
+                        # Z_real: "z' (ω)" single-prime style (Autolab/Nova) OR "zreal","real","zr"
+                        # Exclude double-prime columns from Zr match
+                        _zr_i = next((i for i, c in enumerate(_ecols)
+                                      if ("real" in c or "zr" in c or ("z'" in c and "z''" not in c))
+                                      and "imag" not in c), None)
+                        # Z_imag: "-z'' (ω)" double-prime style OR "imag","zim","-z"
+                        _zi_i = next((i for i, c in enumerate(_ecols)
+                                      if "imag" in c or "z''" in c or "z\"" in c or "zim" in c or "-z" in c), None)
+                        # Fallback: freq column + offset
+                        if _zr_i is None or _zi_i is None:
+                            _freq_i = next((i for i, c in enumerate(_ecols) if "freq" in c), None)
+                            if _freq_i is not None and _freq_i + 2 < len(_ecols):
+                                _zr_i = _freq_i + 1
+                                _zi_i = _freq_i + 2
+                            else:
+                                _zr_i, _zi_i = 0, 1
+                        _eis_data[_step_names[_si]] = (
+                            _edf.iloc[:, _zr_i].values.astype(float),
+                            _edf.iloc[:, _zi_i].values.astype(float)
+                        )
                         st.success(f"✓ {len(_edf)} pts")
                     except Exception as _e:
                         st.error(str(_e))
