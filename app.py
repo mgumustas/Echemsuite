@@ -3498,54 +3498,135 @@ elif page == "🔬  Surface Characterization":
     )
 
     # ── Örnek veri seti (ZIP) ────────────────────────────────────────────────
-    with st.expander("📦 Download Example Dataset (ZIP — 4 CSV files)", expanded=False):
+    with st.expander("📦 Download Example Dataset (ZIP — 12 CSV files, 4 steps)", expanded=False):
         st.caption(
-            "NiFe₂O₄/CSPE örnek verisi: EIS Nyquist (bare + modified) ve CV (bare + modified). "
-            "Template olarak veya sonuçları karşılaştırmak için kullanın."
+            "4 adımlı örnek: Bare GCE → NRGO → MdB → NRGO-MdB. "
+            "EIS, CV ve Raman dosyaları içerir. Template olarak veya sonuçları karşılaştırmak için kullanın."
         )
         import io as _io_surf, zipfile as _zf_surf
         _surf_files = {
-            "eis_bare_GCE.csv": (
-                "# EIS Nyquist — Bare GCE | Z_real (Ω), -Z_imag (Ω)\n"
+            # ── EIS (Nyquist: Zreal, -Zimag) ─────────────────────────
+            "eis_Bare_GCE.csv": (
+                "# EIS Nyquist — Bare GCE | 5 mM Fe(CN)6 / 0.1 M KCl\n"
                 "Zreal_Ohm,Zimag_Ohm\n"
                 "12.4,0.6\n13.1,1.9\n14.8,5.2\n18.3,12.8\n28.6,28.4\n"
                 "55.2,51.3\n112.4,78.6\n198.5,82.4\n285.3,65.8\n348.2,42.1\n"
                 "392.6,24.8\n418.4,13.2\n430.1,6.8\n436.5,3.4\n439.2,1.8\n"
             ),
-            "eis_NiFe2O4_CSPE.csv": (
-                "# EIS Nyquist — NiFe₂O₄/CSPE | Z_real (Ω), -Z_imag (Ω)\n"
+            "eis_NRGO.csv": (
+                "# EIS Nyquist — NRGO/GCE\n"
                 "Zreal_Ohm,Zimag_Ohm\n"
-                "8.2,0.4\n8.8,1.4\n10.1,3.8\n13.4,9.2\n20.1,19.8\n"
-                "36.8,33.5\n62.4,46.2\n92.1,42.8\n118.3,30.4\n134.6,18.8\n"
-                "143.2,10.6\n147.8,5.8\n150.1,3.1\n151.4,1.6\n152.0,0.9\n"
+                "10.8,0.5\n11.4,1.6\n12.9,4.4\n16.1,10.5\n24.3,22.8\n"
+                "44.6,41.2\n88.3,62.4\n154.2,67.8\n210.5,52.4\n248.6,32.8\n"
+                "268.4,18.6\n279.2,9.8\n284.4,5.1\n287.1,2.6\n288.3,1.4\n"
             ),
-            "cv_bare_GCE.csv": (
-                "# CV — Bare GCE | Potential (V vs Ag/AgCl), Current (µA)\n"
-                "# Çözelti: 5 mM [Fe(CN)6]³⁻/⁴⁻ in 0.1 M KCl | v = 50 mV/s\n"
+            "eis_MdB.csv": (
+                "# EIS Nyquist — MdB/GCE\n"
+                "Zreal_Ohm,Zimag_Ohm\n"
+                "9.6,0.4\n10.2,1.3\n11.5,3.8\n14.2,8.9\n21.4,19.2\n"
+                "38.5,35.6\n74.2,54.1\n128.4,58.4\n176.8,45.2\n209.4,28.4\n"
+                "226.8,16.1\n235.9,8.5\n240.4,4.4\n242.8,2.2\n243.8,1.2\n"
+            ),
+            "eis_NRGO-MdB.csv": (
+                "# EIS Nyquist — NRGO-MdB/GCE (best modifier)\n"
+                "Zreal_Ohm,Zimag_Ohm\n"
+                "8.2,0.4\n8.8,1.2\n10.1,3.4\n12.8,8.1\n18.6,16.8\n"
+                "32.4,28.4\n58.6,42.1\n94.3,44.8\n124.6,34.2\n144.8,21.4\n"
+                "155.4,12.1\n161.2,6.4\n163.8,3.3\n165.2,1.7\n165.9,0.9\n"
+            ),
+            # ── CV (potential V, current µA) ──────────────────────────
+            "cv_Bare_GCE.csv": (
+                "# CV — Bare GCE | 5 mM Fe(CN)6 / 0.1 M KCl | v=50 mV/s\n"
                 "Potential_V,Current_uA\n"
                 "-0.20,0.42\n-0.15,0.68\n-0.10,0.95\n-0.05,1.24\n"
                 "0.00,1.52\n0.05,1.78\n0.10,2.08\n0.15,2.42\n"
                 "0.20,2.84\n0.25,3.21\n0.30,3.48\n0.35,3.42\n"
                 "0.40,3.08\n0.45,2.65\n0.50,2.24\n0.55,1.92\n"
-                "0.60,1.68\n0.55,1.42\n0.50,1.18\n0.45,0.95\n"
-                "0.40,0.71\n0.35,0.44\n0.30,0.14\n0.25,-0.18\n"
-                "0.20,-0.52\n0.15,-0.88\n0.10,-1.24\n0.05,-1.48\n"
-                "0.00,-1.58\n-0.05,-1.52\n-0.10,-1.38\n-0.15,-1.18\n"
-                "-0.20,-0.95\n"
+                "0.55,1.42\n0.50,1.18\n0.45,0.95\n0.40,0.71\n"
+                "0.35,0.44\n0.30,0.14\n0.25,-0.18\n0.20,-0.52\n"
+                "0.15,-0.88\n0.10,-1.24\n0.05,-1.48\n0.00,-1.58\n"
+                "-0.05,-1.52\n-0.10,-1.38\n-0.15,-1.18\n-0.20,-0.95\n"
             ),
-            "cv_NiFe2O4_CSPE.csv": (
-                "# CV — NiFe₂O₄/CSPE | Potential (V vs Ag/AgCl), Current (µA)\n"
-                "# Çözelti: 5 mM [Fe(CN)6]³⁻/⁴⁻ in 0.1 M KCl | v = 50 mV/s\n"
+            "cv_NRGO.csv": (
+                "# CV — NRGO/GCE | 5 mM Fe(CN)6 / 0.1 M KCl | v=50 mV/s\n"
+                "Potential_V,Current_uA\n"
+                "-0.20,0.82\n-0.15,1.28\n-0.10,1.78\n-0.05,2.42\n"
+                "0.00,3.08\n0.05,3.78\n0.10,4.58\n0.15,5.42\n"
+                "0.20,6.28\n0.25,7.08\n0.30,7.56\n0.35,7.38\n"
+                "0.40,6.74\n0.45,5.92\n0.50,5.08\n0.55,4.42\n"
+                "0.55,3.78\n0.50,3.14\n0.45,2.44\n0.40,1.68\n"
+                "0.35,0.82\n0.30,-0.14\n0.25,-1.28\n0.20,-2.52\n"
+                "0.15,-3.68\n0.10,-4.52\n0.05,-4.98\n0.00,-5.08\n"
+                "-0.05,-4.84\n-0.10,-4.28\n-0.15,-3.52\n-0.20,-2.78\n"
+            ),
+            "cv_MdB.csv": (
+                "# CV — MdB/GCE | 5 mM Fe(CN)6 / 0.1 M KCl | v=50 mV/s\n"
+                "Potential_V,Current_uA\n"
+                "-0.20,0.98\n-0.15,1.52\n-0.10,2.14\n-0.05,2.88\n"
+                "0.00,3.68\n0.05,4.52\n0.10,5.48\n0.15,6.52\n"
+                "0.20,7.58\n0.25,8.52\n0.30,9.08\n0.35,8.84\n"
+                "0.40,8.08\n0.45,7.08\n0.50,6.08\n0.55,5.28\n"
+                "0.55,4.58\n0.50,3.78\n0.45,2.98\n0.40,2.08\n"
+                "0.35,1.08\n0.30,-0.08\n0.25,-1.52\n0.20,-3.08\n"
+                "0.15,-4.52\n0.10,-5.52\n0.05,-6.08\n0.00,-6.18\n"
+                "-0.05,-5.88\n-0.10,-5.18\n-0.15,-4.28\n-0.20,-3.38\n"
+            ),
+            "cv_NRGO-MdB.csv": (
+                "# CV — NRGO-MdB/GCE | 5 mM Fe(CN)6 / 0.1 M KCl | v=50 mV/s\n"
                 "Potential_V,Current_uA\n"
                 "-0.20,1.18\n-0.15,1.84\n-0.10,2.58\n-0.05,3.42\n"
                 "0.00,4.28\n0.05,5.14\n0.10,6.08\n0.15,7.12\n"
                 "0.20,8.28\n0.25,9.42\n0.30,10.14\n0.35,9.88\n"
                 "0.40,8.95\n0.45,7.82\n0.50,6.68\n0.55,5.78\n"
-                "0.60,5.08\n0.55,4.42\n0.50,3.78\n0.45,3.14\n"
-                "0.40,2.44\n0.35,1.68\n0.30,0.82\n0.25,-0.14\n"
-                "0.20,-1.28\n0.15,-2.52\n0.10,-3.68\n0.05,-4.52\n"
-                "0.00,-4.84\n-0.05,-4.68\n-0.10,-4.28\n-0.15,-3.72\n"
-                "-0.20,-3.08\n"
+                "0.55,4.42\n0.50,3.78\n0.45,3.14\n0.40,2.44\n"
+                "0.35,1.68\n0.30,0.82\n0.25,-0.14\n0.20,-1.28\n"
+                "0.15,-2.52\n0.10,-3.68\n0.05,-4.52\n0.00,-4.84\n"
+                "-0.05,-4.68\n-0.10,-4.28\n-0.15,-3.72\n-0.20,-3.08\n"
+            ),
+            # ── Raman (wavenumber cm-1, intensity counts) ─────────────
+            "raman_Bare_GCE.csv": (
+                "# Raman — Bare GCE (glassy carbon)\n"
+                "wavenumber_cm-1,intensity_counts\n"
+                "1100,320\n1150,340\n1200,360\n1250,420\n1300,580\n"
+                "1320,820\n1340,1240\n1350,1380\n1360,1310\n1380,980\n"
+                "1400,580\n1450,380\n1500,360\n1540,460\n1560,620\n"
+                "1580,1420\n1590,1380\n1600,1180\n1620,820\n1640,480\n"
+                "1680,320\n1720,280\n1800,240\n1900,210\n2000,190\n"
+                "2600,180\n2650,310\n2680,580\n2700,640\n2720,540\n"
+                "2740,340\n2760,220\n2800,190\n"
+            ),
+            "raman_NRGO.csv": (
+                "# Raman — NRGO/GCE (N-doped reduced graphene oxide)\n"
+                "wavenumber_cm-1,intensity_counts\n"
+                "1100,380\n1150,420\n1200,480\n1250,620\n1300,920\n"
+                "1320,1480\n1340,2240\n1350,2580\n1360,2420\n1380,1680\n"
+                "1400,920\n1450,520\n1500,480\n1540,580\n1560,820\n"
+                "1580,1680\n1590,1620\n1600,1380\n1620,980\n1640,580\n"
+                "1680,380\n1720,320\n1800,280\n1900,240\n2000,210\n"
+                "2600,220\n2650,480\n2680,920\n2700,1120\n2720,980\n"
+                "2740,620\n2760,380\n2800,260\n"
+            ),
+            "raman_MdB.csv": (
+                "# Raman — MdB/GCE (Methylene Blue functionalised)\n"
+                "wavenumber_cm-1,intensity_counts\n"
+                "1100,340\n1150,360\n1200,380\n1250,460\n1300,640\n"
+                "1320,980\n1340,1480\n1350,1680\n1360,1580\n1380,1140\n"
+                "1400,660\n1450,420\n1500,400\n1540,520\n1560,720\n"
+                "1580,1540\n1590,1480\n1600,1240\n1620,880\n1640,520\n"
+                "1680,340\n1720,290\n1800,250\n1900,220\n2000,195\n"
+                "2600,190\n2650,360\n2680,680\n2700,760\n2720,640\n"
+                "2740,400\n2760,250\n2800,200\n"
+            ),
+            "raman_NRGO-MdB.csv": (
+                "# Raman — NRGO-MdB/GCE (composite modifier)\n"
+                "wavenumber_cm-1,intensity_counts\n"
+                "1100,420\n1150,460\n1200,520\n1250,680\n1300,980\n"
+                "1320,1620\n1340,2480\n1350,2820\n1360,2640\n1380,1840\n"
+                "1400,980\n1450,560\n1500,520\n1540,640\n1560,880\n"
+                "1580,1820\n1590,1760\n1600,1480\n1620,1040\n1640,620\n"
+                "1680,400\n1720,340\n1800,290\n1900,250\n2000,220\n"
+                "2600,240\n2650,520\n2680,1020\n2700,1240\n2720,1080\n"
+                "2740,680\n2760,420\n2800,280\n"
             ),
         }
         _zip_buf_surf = _io_surf.BytesIO()
@@ -3553,13 +3634,18 @@ elif page == "🔬  Surface Characterization":
             for _fname, _fcontent in _surf_files.items():
                 _zf.writestr(_fname, _fcontent)
         st.download_button(
-            "⬇️ Download NiFe₂O₄/CSPE Example Dataset (.zip)",
+            "⬇️ Download 4-Step Example Dataset (.zip — EIS + CV + Raman)",
             data=_zip_buf_surf.getvalue(),
             file_name="surface_charact_example_dataset.zip",
             mime="application/zip",
             use_container_width=True,
         )
-        st.caption("ZIP içeriği: `eis_bare_GCE.csv`, `eis_NiFe2O4_CSPE.csv`, `cv_bare_GCE.csv`, `cv_NiFe2O4_CSPE.csv`")
+        st.caption(
+            "ZIP içeriği (12 dosya): "
+            "`eis_Bare_GCE.csv`, `eis_NRGO.csv`, `eis_MdB.csv`, `eis_NRGO-MdB.csv` | "
+            "`cv_Bare_GCE.csv`, `cv_NRGO.csv`, `cv_MdB.csv`, `cv_NRGO-MdB.csv` | "
+            "`raman_Bare_GCE.csv`, `raman_NRGO.csv`, `raman_MdB.csv`, `raman_NRGO-MdB.csv`"
+        )
 
     _surf_electrode = st.text_input(t("surface.electrode"),
                                      value=st.session_state.get("surf_electrode", _cur().get("name","Modified Electrode")),
@@ -3590,7 +3676,7 @@ elif page == "🔬  Surface Characterization":
         )
         _step_names.append(_sn)
 
-    _surf_tabs = st.tabs([t("surface.tabs.summary"), t("surface.tabs.eis"), t("surface.tabs.cv"), t("surface.tabs.sem")])
+    _surf_tabs = st.tabs([t("surface.tabs.summary"), t("surface.tabs.eis"), t("surface.tabs.cv"), t("surface.tabs.sem"), "🔴 Raman"])
 
     # ── Renk paleti (en fazla 5 adım) ────────────────────────────────────────
     _STEP_COLORS = ["#2c3e50", "#e74c3c", "#2980b9", "#27ae60", "#8e44ad"]
@@ -3645,10 +3731,14 @@ elif page == "🔬  Surface Characterization":
         _rct_inp_cols = st.columns(_n_steps)
         _ipa_inp_cols = st.columns(_n_steps)
         _ipc_inp_cols = st.columns(_n_steps)
+        _cdl_inp_cols = st.columns(_n_steps)
+        _dep_inp_cols = st.columns(_n_steps)
 
         _rct_steps: list[float] = []
         _ipa_steps: list[float] = []
         _ipc_steps: list[float] = []
+        _cdl_steps: list[float] = []
+        _dep_steps: list[float] = []
 
         for _si in range(_n_steps):
             _clr = _STEP_COLORS[_si]
@@ -3670,12 +3760,28 @@ elif page == "🔬  Surface Characterization":
                 min_value=0.0, format="%.3f",
                 key=f"surf_ipc_{_si}",
             ))
+            _cdl_steps.append(_cdl_inp_cols[_si].number_input(
+                f"Cdl µF — {_step_names[_si]}",
+                value=float(st.session_state.get(f"surf_cdl_{_si}", 0.0)),
+                min_value=0.0, format="%.4f",
+                key=f"surf_cdl_{_si}",
+                help="Double-layer capacitance from EIS fit (auto-filled)"
+            ))
+            _dep_steps.append(_dep_inp_cols[_si].number_input(
+                f"ΔEp mV — {_step_names[_si]}",
+                value=float(st.session_state.get(f"surf_dep_{_si}", 0.0)) * 1000,
+                min_value=0.0, format="%.1f",
+                key=f"surf_dep_mv_{_si}",
+                help="Peak potential separation (auto-filled from CV)"
+            ))
 
         # ── Özet tablo ──────────────────────────────────────────
         _rct_valid = [v for v in _rct_steps if v > 0]
         _ipa_valid = [v for v in _ipa_steps if v > 0]
+        _cdl_valid = [v for v in _cdl_steps if v > 0]
+        _dep_valid = [v for v in _dep_steps if v > 0]
 
-        if _rct_valid or _ipa_valid:
+        if _rct_valid or _ipa_valid or _cdl_valid or _dep_valid:
             st.markdown("---")
             st.markdown(t("surface.summary.table_title"))
             _col_step  = t("surface.summary.col_step")
@@ -3710,6 +3816,16 @@ elif page == "🔬  Surface Characterization":
                     _r[_col_dipa] = "—"
                 if _ipa_steps[_si] > 0 and _ipc_steps[_si] > 0:
                     _r[_col_ratio] = f"{_ipc_steps[_si] / _ipa_steps[_si]:.3f}"
+                # Cdl
+                if _cdl_steps[_si] > 0:
+                    _r["Cdl (µF)"] = f"{_cdl_steps[_si]:.4f}"
+                else:
+                    _r["Cdl (µF)"] = "—"
+                # ΔEp
+                if _dep_steps[_si] > 0:
+                    _r["ΔEp (mV)"] = f"{_dep_steps[_si]:.1f}"
+                else:
+                    _r["ΔEp (mV)"] = "—"
                 _summary_rows.append(_r)
             st.dataframe(pd.DataFrame(_summary_rows).set_index(_col_step), use_container_width=True)
 
@@ -3761,6 +3877,81 @@ elif page == "🔬  Surface Characterization":
                 {row[_col_step]: row for row in _summary_rows},
                 "surface_summary.csv"
             )
+
+        # ── Advanced Electrochemical Metrics ─────────────────────────────
+        st.markdown("---")
+        with st.expander("⚗️ Advanced Metrics: k₀, ECSA, Roughness Factor, D/G", expanded=False):
+            st.caption("Global parameters for k₀ and ECSA calculation — adjust once per project.")
+            _adv_c1, _adv_c2, _adv_c3, _adv_c4, _adv_c5 = st.columns(5)
+            _A_geo  = _adv_c1.number_input("A_geo (cm²)",
+                        value=float(st.session_state.get("surf_ageo", 0.0707)),
+                        min_value=1e-6, format="%.4f", key="surf_ageo",
+                        help="Geometric electrode area, e.g. 0.0707 cm² for 3 mm GCE")
+            _C_mM   = _adv_c2.number_input("C_probe (mM)",
+                        value=float(st.session_state.get("surf_cprobe", 5.0)),
+                        min_value=0.001, format="%.3f", key="surf_cprobe",
+                        help="Redox probe concentration (mM), e.g. 5 mM Fe(CN)6")
+            _n_el   = int(_adv_c3.number_input("n (electrons)", min_value=1, max_value=6,
+                        value=int(st.session_state.get("surf_nel", 1)),
+                        step=1, key="surf_nel",
+                        help="Electrons transferred per molecule (Fe(CN)6: n=1)"))
+            _D_x1e6 = _adv_c4.number_input("D ×10⁻⁶ (cm²/s)",
+                        value=float(st.session_state.get("surf_dcm2", 7.6)),
+                        min_value=0.001, format="%.2f", key="surf_dcm2",
+                        help="Diffusion coefficient ×10⁻⁶ cm²/s (Fe(CN)6³⁻: 7.6)")
+            _v_scan = _adv_c5.number_input("Scan rate (mV/s)",
+                        value=float(st.session_state.get("surf_scanrate_mv", 50.0)),
+                        min_value=0.1, format="%.1f", key="surf_scanrate_mv",
+                        help="Cyclic voltammetry scan rate in mV/s (auto-detected if time column present)")
+            _D_actual = _D_x1e6 * 1e-6         # cm²/s
+            _C_mol    = _C_mM * 1e-3 * 1e-3    # mol/cm³
+            _v_actual = _v_scan * 1e-3           # V/s
+            # Override with auto-detected scan rates per step if present
+            _F = 96485.0; _R = 8.314; _T = 298.15
+            _adv_rows = []
+            for _si, _sname in enumerate(_step_names):
+                _ar = {"Step": _sname}
+                _cdl_v = float(st.session_state.get(f"surf_cdl_{_si}", 0.0))
+                _ar["Cdl (µF)"] = f"{_cdl_v:.4f}" if _cdl_v > 0 else "—"
+                _dep_v_ms = _dep_steps[_si]  # already in mV (number_input was scaled)
+                _ar["ΔEp (mV)"] = f"{_dep_v_ms:.1f}" if _dep_v_ms > 0 else "—"
+                # k₀ = RT / (n²F²·Rct·C·A)
+                _rct_v = _rct_steps[_si]
+                if _rct_v > 0 and _C_mol > 0 and _A_geo > 0:
+                    _k0 = (_R * _T) / (_n_el**2 * _F**2 * _rct_v * _C_mol * _A_geo)
+                    _ar["k₀ (cm/s)"] = f"{_k0:.3e}"
+                    st.session_state[f"surf_k0_{_si}"] = round(_k0, 8)
+                else:
+                    _ar["k₀ (cm/s)"] = "—"
+                # ECSA via Randles-Ševčík: Ip = 2.69×10⁵ n^(3/2) A D^(1/2) C v^(1/2)
+                _ipa_v_A = _ipa_steps[_si] * 1e-6   # µA → A
+                _v_step  = float(st.session_state.get(f"surf_sr_{_si}", _v_actual))
+                if _v_step <= 0: _v_step = _v_actual
+                if _ipa_v_A > 0 and _v_step > 0 and _D_actual > 0 and _C_mol > 0:
+                    _ecsa = _ipa_v_A / (2.69e5 * _n_el**1.5 * _D_actual**0.5 * _C_mol * _v_step**0.5)
+                    _ar["ECSA (cm²)"] = f"{_ecsa:.4f}"
+                    st.session_state[f"surf_ecsa_{_si}"] = round(_ecsa, 6)
+                    _rf = _ecsa / _A_geo if _A_geo > 0 else 0
+                    _ar["RF"] = f"{_rf:.2f}"
+                else:
+                    _ar["ECSA (cm²)"] = "—"; _ar["RF"] = "—"
+                # D/G from Raman
+                _dg_v = float(st.session_state.get(f"surf_dg_{_si}", 0.0))
+                _ar["D/G"] = f"{_dg_v:.3f}" if _dg_v > 0 else "—"
+                _adv_rows.append(_ar)
+            _adv_has_data = any(
+                r.get("k₀ (cm/s)") != "—" or r.get("ECSA (cm²)") != "—" or r.get("D/G") != "—"
+                for r in _adv_rows
+            )
+            if _adv_has_data:
+                st.dataframe(pd.DataFrame(_adv_rows).set_index("Step"), use_container_width=True)
+                st.caption(
+                    f"k₀: Laviron–Butler–Volmer | ECSA: Randles-Ševčík | "
+                    f"A_geo={_A_geo:.4f} cm², C={_C_mM:.1f} mM, n={_n_el}, "
+                    f"D={_D_x1e6:.2f}×10⁻⁶ cm²/s, v={_v_scan:.0f} mV/s"
+                )
+            else:
+                st.info("EIS (Rct) ve CV (Ipa) verisi yükleyin, ardından hesaplamalar burada görünür.")
 
     # ── Tab 1: EIS Nyquist ───────────────────────────────────────────────────
     with _surf_tabs[1]:
@@ -3834,9 +4025,18 @@ elif page == "🔬  Surface Characterization":
                                 _rct_fitted = round(_fit_res["Rct"], 1)
                                 # Auto-populate Summary tab Rct field
                                 st.session_state[f"surf_rct_{_si}"] = _rct_fitted
+                                # Cdl (µF) via Brug formula from CPE
+                                _c_eff = _fit_res.get("C_eff_F", 0)
+                                if _c_eff and _c_eff > 0:
+                                    st.session_state[f"surf_cdl_{_si}"] = round(_c_eff * 1e6, 4)
+                                # Warburg sigma
+                                _sig = _fit_res.get("sigma", None)
+                                if _sig is not None:
+                                    st.session_state[f"surf_sigma_{_si}"] = round(float(_sig), 3)
+                                _cdl_str = f", Cdl={_c_eff*1e6:.2f} µF" if _c_eff and _c_eff > 0 else ""
                                 st.caption(
                                     f"🔁 Randles fit → **Rct = {_rct_fitted} Ω** "
-                                    f"(Rs = {_fit_res['Rs']:.1f} Ω, χ² = {_fit_res['chi2']:.2e})"
+                                    f"(Rs = {_fit_res['Rs']:.1f} Ω{_cdl_str}, χ² = {_fit_res['chi2']:.2e})"
                                 )
                         except Exception as _fe:
                             pass   # fit başarısız → sessizce geç, elle giriş çalışır
@@ -3912,7 +4112,31 @@ elif page == "🔬  Surface Characterization":
                             st.session_state[f"surf_ipa_{_si}"] = round(_ipa_auto, 3)
                         if _ipc_auto > 0:
                             st.session_state[f"surf_ipc_{_si}"] = round(_ipc_auto, 3)
-                        st.success(f"✓ {len(_cdf)} pts — Ipa={_ipa_auto:.2f} µA, Ipc={_ipc_auto:.2f} µA")
+                        # ── Epa, Epc, ΔEp ──────────────────────────────────
+                        _epa_auto = float(_v_arr[int(np.argmax(_i_arr))])
+                        _epc_auto = float(_v_arr[int(np.argmin(_i_arr))])
+                        _dep_auto = abs(_epa_auto - _epc_auto)
+                        st.session_state[f"surf_epa_{_si}"] = round(_epa_auto, 4)
+                        st.session_state[f"surf_epc_{_si}"] = round(_epc_auto, 4)
+                        st.session_state[f"surf_dep_{_si}"] = round(_dep_auto, 4)
+                        # ── Scan rate: time sütunu varsa hesapla ───────────
+                        _time_ci = next((i for i, c in enumerate(_ccols)
+                                         if 'time' in c or c in ('t', 'sec', 's')), None)
+                        if _time_ci is not None:
+                            _t_arr_cv = _cdf.iloc[:, _time_ci].values.astype(float)
+                            _dt_cv = np.diff(_t_arr_cv)
+                            _dv_cv = np.diff(_v_arr)
+                            _ok_cv = _dt_cv > 0
+                            if _ok_cv.any():
+                                _sr_est = float(np.median(np.abs(_dv_cv[_ok_cv] / _dt_cv[_ok_cv])))
+                                st.session_state[f"surf_sr_{_si}"] = round(_sr_est, 4)
+                        # Yoksa varsayılan 50 mV/s
+                        elif f"surf_sr_{_si}" not in st.session_state:
+                            st.session_state[f"surf_sr_{_si}"] = 0.05
+                        st.success(
+                            f"✓ {len(_cdf)} pts — Ipa={_ipa_auto:.2f} µA, Ipc={_ipc_auto:.2f} µA"
+                            f" | Epa={_epa_auto:.3f} V, Epc={_epc_auto:.3f} V, ΔEp={_dep_auto*1000:.1f} mV"
+                        )
                     except Exception as _e:
                         st.error(str(_e))
 
@@ -3967,6 +4191,113 @@ elif page == "🔬  Surface Characterization":
         if _sem_note:
             st.info(f"📝 {_sem_note}")
 
+    # ── Tab 4: Raman Spektroskopi ────────────────────────────────────────────
+    with _surf_tabs[4]:
+        st.markdown("#### 🔴 Raman Spektroskopi")
+        st.caption(
+            "D piki (~1350 cm⁻¹) ve G piki (~1580 cm⁻¹) otomatik tespit edilir; "
+            "D/G ve 2D/G oranları hesaplanır. CSV veya XLSX: wavenumber, intensity sütunları."
+        )
+        _raman_data: dict = {}
+        _raman_dg:   dict = {}
+        _rm_step_cols = st.columns(min(_n_steps, 3))
+        for _si in range(_n_steps):
+            _rcol = _rm_step_cols[_si % 3]
+            with _rcol:
+                st.markdown(f"**{_step_names[_si]}**")
+                _ru = st.file_uploader(
+                    f"Raman CSV/XLSX — {_step_names[_si]}",
+                    type=["csv", "xlsx", "xls"],
+                    key=f"raman_step_up_{_si}",
+                    label_visibility="collapsed"
+                )
+                if _ru:
+                    _surf_save_file(f"raman_{_si}", _ru)
+                    _ru.seek(0)
+                elif (_ru_cached := _surf_load_file(f"raman_{_si}")):
+                    _ru = _ru_cached
+                if _ru:
+                    try:
+                        _rdf = (pd.read_excel(_ru)
+                                if _ru.name.lower().endswith((".xlsx", ".xls"))
+                                else pd.read_csv(_ru))
+                        _rcols_lwr = [c.strip().lower() for c in _rdf.columns]
+                        # Wavenumber column
+                        _wni = next((i for i, c in enumerate(_rcols_lwr)
+                                     if any(k in c for k in
+                                            ('wave','raman','shift','cm-1','cm⁻¹','wn','raman shift'))), 0)
+                        # Intensity column
+                        _inti = next((i for i, c in enumerate(_rcols_lwr)
+                                      if any(k in c for k in
+                                             ('int','counts','count','cps','signal','arb','intensity'))), 1)
+                        _wn   = _rdf.iloc[:, _wni].values.astype(float)
+                        _inten = _rdf.iloc[:, _inti].values.astype(float)
+                        # Normalised for plotting
+                        _inten_norm = _inten / max(_inten) if max(_inten) > 0 else _inten
+                        _raman_data[_step_names[_si]] = (_wn, _inten_norm)
+                        # ── D/G peak detection ──────────────────────────
+                        _md = (_wn >= 1300) & (_wn <= 1400)
+                        _mg = (_wn >= 1540) & (_wn <= 1640)
+                        if _md.any() and _mg.any():
+                            _d_int  = float(np.max(_inten[_md]))
+                            _g_int  = float(np.max(_inten[_mg]))
+                            _dg     = round(_d_int / _g_int, 4) if _g_int > 0 else 0
+                            _raman_dg[_step_names[_si]] = _dg
+                            st.session_state[f"surf_dg_{_si}"] = _dg
+                            # 2D peak
+                            _m2d = (_wn >= 2650) & (_wn <= 2750)
+                            _2dg_str = ""
+                            if _m2d.any():
+                                _2d_int  = float(np.max(_inten[_m2d]))
+                                _2dg     = round(_2d_int / _g_int, 4) if _g_int > 0 else 0
+                                st.session_state[f"surf_2dg_{_si}"] = _2dg
+                                _2dg_str = f", 2D/G={_2dg:.3f}"
+                            st.success(f"✓ D/G = {_dg:.3f}{_2dg_str} | {len(_rdf)} pts")
+                        else:
+                            st.warning("D veya G piki aralıkta bulunamadı (1300-1400 / 1540-1640 cm⁻¹)")
+                    except Exception as _re:
+                        st.error(str(_re))
+
+        # ── Overlay plot ───────────────────────────────────────────────
+        if _raman_data:
+            import matplotlib.pyplot as plt
+            _fig_rm, _ax_rm = plt.subplots(figsize=(9, 5))
+            for (_lbl, (_wn, _inorm)), _col in zip(
+                    _raman_data.items(),
+                    [_STEP_COLORS[_step_names.index(l)] for l in _raman_data]):
+                _ax_rm.plot(_wn, _inorm, color=_col, linewidth=1.8, label=_lbl)
+            _ax_rm.axvspan(1300, 1400, alpha=0.08, color="#e74c3c")
+            _ax_rm.axvspan(1540, 1640, alpha=0.08, color="#2980b9")
+            _ax_rm.axvspan(2650, 2750, alpha=0.06, color="#27ae60")
+            _ax_rm.text(1350, 0.02, "D", ha="center", fontsize=9, color="#e74c3c", fontweight="bold")
+            _ax_rm.text(1580, 0.02, "G", ha="center", fontsize=9, color="#2980b9", fontweight="bold")
+            _ax_rm.text(2700, 0.02, "2D", ha="center", fontsize=9, color="#27ae60", fontweight="bold")
+            _ax_rm.set_xlabel("Raman Shift (cm⁻¹)", fontsize=11)
+            _ax_rm.set_ylabel("Normalized Intensity (a.u.)", fontsize=11)
+            _ax_rm.set_title("Raman Spectra — Modification Steps", fontsize=12, fontweight="bold")
+            _ax_rm.legend(fontsize=9)
+            plt.tight_layout()
+            st.pyplot(_fig_rm)
+            plt.close(_fig_rm)
+            if _raman_dg:
+                st.markdown("**D/G Oranı Özeti:**")
+                _dg_df_rows = []
+                for _sn in _step_names:
+                    _dg_v = _raman_dg.get(_sn, None)
+                    _2dg_v = st.session_state.get(f"surf_2dg_{_step_names.index(_sn)}", None)
+                    _row = {"Step": _sn,
+                            "D/G": f"{_dg_v:.4f}" if _dg_v else "—",
+                            "2D/G": f"{_2dg_v:.4f}" if _2dg_v else "—"}
+                    _dg_df_rows.append(_row)
+                st.dataframe(pd.DataFrame(_dg_df_rows).set_index("Step"), use_container_width=True)
+                st.caption("D/G > 1 → daha fazla defect; D/G < 1 → daha düzenli grafen yapısı")
+        else:
+            st.info(
+                "Raman spektrum dosyası yükleyin (CSV veya XLSX). "
+                "İki sütun beklenir: wavenumber (cm⁻¹) ve intensity. "
+                "Sütun adı wavenumber/shift/cm içermeli."
+            )
+
     # ── AI Interpretation ────────────────────────────────────────────────────
     st.divider()
     st.markdown(t("surface.ai_section"))
@@ -3976,9 +4307,19 @@ elif page == "🔬  Surface Characterization":
     _ai_steps = []
     for _si, _sname in enumerate(_step_names):
         _sr: dict = {"name": _sname}
-        if _rct_steps[_si] > 0: _sr["Rct"] = round(_rct_steps[_si], 2)
-        if _ipa_steps[_si] > 0: _sr["Ipa"] = round(_ipa_steps[_si], 3)
-        if _ipc_steps[_si] > 0: _sr["Ipc"] = round(_ipc_steps[_si], 3)
+        if _rct_steps[_si] > 0: _sr["Rct_Ohm"] = round(_rct_steps[_si], 2)
+        if _ipa_steps[_si] > 0: _sr["Ipa_uA"] = round(_ipa_steps[_si], 3)
+        if _ipc_steps[_si] > 0: _sr["Ipc_uA"] = round(_ipc_steps[_si], 3)
+        _cdl_ai = float(st.session_state.get(f"surf_cdl_{_si}", 0))
+        if _cdl_ai > 0: _sr["Cdl_uF"] = round(_cdl_ai, 4)
+        _dep_ai = _dep_steps[_si]  # already mV
+        if _dep_ai > 0: _sr["dEp_mV"] = round(_dep_ai, 1)
+        _dg_ai = float(st.session_state.get(f"surf_dg_{_si}", 0))
+        if _dg_ai > 0: _sr["D_G_ratio"] = round(_dg_ai, 3)
+        _k0_ai = float(st.session_state.get(f"surf_k0_{_si}", 0))
+        if _k0_ai > 0: _sr["k0_cm_s"] = f"{_k0_ai:.3e}"
+        _ecsa_ai = float(st.session_state.get(f"surf_ecsa_{_si}", 0))
+        if _ecsa_ai > 0: _sr["ECSA_cm2"] = round(_ecsa_ai, 4)
         _ai_steps.append(_sr)
 
     _surf_ai_metrics: dict = {}
