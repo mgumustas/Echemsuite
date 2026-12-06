@@ -3846,11 +3846,34 @@ elif page == "🔬  Surface Characterization":
                 if _cu:
                     try:
                         _cdf = pd.read_excel(_cu) if _cu.name.lower().endswith((".xlsx", ".xls")) else pd.read_csv(_cu)
-                        _ccols = [c.lower() for c in _cdf.columns]
-                        _vci = next((i for i,c in enumerate(_ccols) if "pot" in c or "v" in c or "e" in c), 0)
-                        _ici = next((i for i,c in enumerate(_ccols) if "curr" in c or "i" in c or "µa" in c or "ua" in c or "a" in c), 1)
-                        _cv_data[_step_names[_si]] = (_cdf.iloc[:,_vci].values, _cdf.iloc[:,_ici].values)
-                        st.success(f"✓ {len(_cdf)} pts")
+                        _ccols = [c.strip().lower() for c in _cdf.columns]
+                        # Potential kolonu — 'pot' veya 'volt' veya 'e(v)' / 'e_v'
+                        _vci = next((i for i,c in enumerate(_ccols)
+                                     if any(k in c for k in ('pot','volt','e(v)','e_v'))
+                                     or c in ('e','v','u')), 0)
+                        # Current kolonu — 'cur' veya 'i(a' vb.; sadece numeric 'a' yok
+                        _ici = next((i for i,c in enumerate(_ccols)
+                                     if any(k in c for k in ('cur','i(a','i(u','i_a','i_u',
+                                                              'ampere','amps'))
+                                     or c in ('i','j')
+                                     or ('µa' in c or 'ua' in c or 'μa' in c)), 1)
+                        _v_arr = _cdf.iloc[:, _vci].values.astype(float)
+                        _i_arr = _cdf.iloc[:, _ici].values.astype(float)
+                        # Birim tespiti: değerler A cinsinden mi µA mı?
+                        _i_med = float(np.median(np.abs(_i_arr[_i_arr != 0]))) if np.any(_i_arr != 0) else 0
+                        if _i_med > 1e-3:      # µA cinsinden → A'ya çevir
+                            _i_arr = _i_arr * 1e-6
+                        elif _i_med > 1.0:     # mA cinsinden → A'ya çevir
+                            _i_arr = _i_arr * 1e-3
+                        _cv_data[_step_names[_si]] = (_v_arr, _i_arr * 1e6)   # grafikte µA
+                        # ── Ipa / Ipc otomatik tespit → Summary sekmesine yaz ──
+                        _ipa_auto = float(np.max(_i_arr)) * 1e6   # µA
+                        _ipc_auto = abs(float(np.min(_i_arr))) * 1e6  # µA (pozitif)
+                        if _ipa_auto > 0:
+                            st.session_state[f"surf_ipa_{_si}"] = round(_ipa_auto, 3)
+                        if _ipc_auto > 0:
+                            st.session_state[f"surf_ipc_{_si}"] = round(_ipc_auto, 3)
+                        st.success(f"✓ {len(_cdf)} pts — Ipa={_ipa_auto:.2f} µA, Ipc={_ipc_auto:.2f} µA")
                     except Exception as _e:
                         st.error(str(_e))
 
@@ -4708,7 +4731,18 @@ elif page == "📚  Literature Comparison":
                        [c for c in _fd_show.columns if c not in _priority]
             _fd_show = _fd_show[_ordered]
             st.markdown(f"**{len(_fd_show)} papers fetched** — review and import:")
-            st.dataframe(_fd_show, use_container_width=True, hide_index=True)
+            # DOI sütununu tıklanabilir link yap
+            _doi_col_cfg = {}
+            if "DOI" in _fd_show.columns:
+                _fd_show["DOI"] = _fd_show["DOI"].apply(
+                    lambda d: (f"https://doi.org/{d.strip()}"
+                               if isinstance(d, str) and d.strip() and not d.startswith("http")
+                               else (d or ""))
+                )
+                _doi_col_cfg["DOI"] = st.column_config.LinkColumn(
+                    "DOI", display_text="🔗 Open", width="small")
+            st.dataframe(_fd_show, use_container_width=True, hide_index=True,
+                         column_config=_doi_col_cfg or None)
             if st.button(("📋 Tabloya aktar" if get_lang() == "TR" else "📋 Import to table"), key="lit_import_btn"):
                 st.session_state["lit_import_pending"] = True
                 st.rerun()
@@ -4736,6 +4770,7 @@ elif page == "📚  Literature Comparison":
     # Otomatik çekilen satırları aktar
     if st.session_state.get("lit_import_pending") and st.session_state.get("lit_fetched_rows"):
         for _fr in st.session_state.lit_fetched_rows:
+            _doi_raw = _fr.get("_doi", "") or ""
             st.session_state.lit_rows_data.append({
                 "Electrode/Modifier": _fr.get("Electrode/Modifier", ""),
                 "Method":             _fr.get("Method", ""),
@@ -4743,6 +4778,7 @@ elif page == "📚  Literature Comparison":
                 "Linear range":       _fr.get("Linear range", ""),
                 "Sensitivity":        _fr.get("Sensitivity", ""),
                 "Reference":          _fr.get("Reference", ""),
+                "DOI":                _doi_raw,
             })
         st.session_state.lit_import_pending = False
         st.session_state.lit_fetched_rows   = []
@@ -4751,16 +4787,16 @@ elif page == "📚  Literature Comparison":
     st.markdown("#### Literature entries")
 
     # Kolon başlıkları
-    _lhdr = st.columns([2, 1.5, 1.5, 2, 1.5, 2, 0.6])
+    _lhdr = st.columns([2, 1.2, 1.2, 1.8, 1.2, 1.8, 1.5, 0.5])
     for _hcol, _ht in zip(_lhdr, ["Electrode/Modifier", "Method",
                                     f"LOD ({_lit_unit})", f"Linear range ({_lit_unit})",
-                                    "Sensitivity", "Reference", ""]):
+                                    "Sensitivity", "Reference", "DOI", ""]):
         _hcol.markdown(f"**{_ht}**")
 
     # Satırları render et — her birinde 🗑️ butonu
     _del_idx = None
     for _li, _row in enumerate(st.session_state.lit_rows_data):
-        _lc = st.columns([2, 1.5, 1.5, 2, 1.5, 2, 0.6])
+        _lc = st.columns([2, 1.2, 1.2, 1.8, 1.2, 1.8, 1.5, 0.5])
         _row["Electrode/Modifier"] = _lc[0].text_input(
             f"elec_{_li}", value=_row.get("Electrode/Modifier",""),
             key=f"lit_elec_{_li}", label_visibility="collapsed", placeholder="GCE/MoS₂")
@@ -4779,7 +4815,16 @@ elif page == "📚  Literature Comparison":
         _row["Reference"] = _lc[5].text_input(
             f"ref_{_li}", value=_row.get("Reference",""),
             key=f"lit_ref_{_li}", label_visibility="collapsed", placeholder="Author, Year")
-        if _lc[6].button("🗑️", key=f"lit_del_{_li}", help="Satırı sil"):
+        _doi_val = _row.get("DOI","")
+        _row["DOI"] = _lc[6].text_input(
+            f"doi_{_li}", value=_doi_val,
+            key=f"lit_doi_{_li}", label_visibility="collapsed", placeholder="10.1016/j.xxx")
+        # DOI varsa tıklanabilir link göster
+        _doi_clean = _row["DOI"].strip()
+        if _doi_clean:
+            _doi_url = _doi_clean if _doi_clean.startswith("http") else f"https://doi.org/{_doi_clean}"
+            _lc[6].markdown(f"[🔗 Open]({_doi_url})")
+        if _lc[7].button("🗑️", key=f"lit_del_{_li}", help="Satırı sil"):
             _del_idx = _li
 
     if _del_idx is not None:
@@ -4822,7 +4867,18 @@ elif page == "📚  Literature Comparison":
             "Linear range": f"Linear range ({_lit_unit})",
             "Sensitivity":  f"Sensitivity (µA/{_lit_unit})",
         })
-        st.dataframe(_lit_df, use_container_width=True, hide_index=True)
+        # DOI sütununu link yap
+        _lit_col_cfg = {}
+        if "DOI" in _lit_df.columns:
+            _lit_df["DOI"] = _lit_df["DOI"].apply(
+                lambda d: (f"https://doi.org/{d.strip()}"
+                           if isinstance(d, str) and d.strip() and not d.startswith("http")
+                           else (d or ""))
+            )
+            _lit_col_cfg["DOI"] = st.column_config.LinkColumn(
+                "DOI", display_text="🔗 Open", width="small")
+        st.dataframe(_lit_df, use_container_width=True, hide_index=True,
+                     column_config=_lit_col_cfg or None)
 
         # Kaydet
         _save_analysis("litcomp", {
