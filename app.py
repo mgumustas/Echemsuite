@@ -3595,6 +3595,35 @@ elif page == "🔬  Surface Characterization":
     # ── Renk paleti (en fazla 5 adım) ────────────────────────────────────────
     _STEP_COLORS = ["#2c3e50", "#e74c3c", "#2980b9", "#27ae60", "#8e44ad"]
 
+    # ── Dosya kalıcılığı: kullanıcı/proje başına upload dizini ──────────────
+    _surf_upload_dir = (_DATA_DIR / _current_user /
+                        st.session_state.get("current_project_id", "default") / "surf_uploads")
+    _surf_upload_dir.mkdir(parents=True, exist_ok=True)
+
+    def _surf_save_file(slot: str, fobj) -> Path:
+        """Yüklenen dosyayı diske kaydet, yolunu döndür."""
+        ext  = Path(fobj.name).suffix.lower() or ".bin"
+        dest = _surf_upload_dir / f"{slot}{ext}"
+        dest.write_bytes(fobj.getvalue())
+        # Meta: orijinal dosya adı
+        (_surf_upload_dir / f"{slot}.name").write_text(fobj.name, encoding="utf-8")
+        return dest
+
+    def _surf_load_file(slot: str):
+        """Daha önce kaydedilen dosyayı yeniden oluştur (BytesIO benzeri nesne)."""
+        import glob as _glob
+        _matches = list(_surf_upload_dir.glob(f"{slot}.*"))
+        _matches = [m for m in _matches if m.suffix != ".name"]
+        if not _matches:
+            return None
+        _p = _matches[0]
+        _name_f = _surf_upload_dir / f"{slot}.name"
+        _orig_name = _name_f.read_text(encoding="utf-8") if _name_f.exists() else _p.name
+        import io as _io_surf2
+        _buf = _io_surf2.BytesIO(_p.read_bytes())
+        _buf.name = _orig_name   # file_uploader'ın döndürdüğü nesne gibi .name taşır
+        return _buf
+
     # ── Tab 0: Özet / Rct & Ipa ──────────────────────────────────────────────
     with _surf_tabs[0]:
         st.markdown(t("surface.summary.title"))
@@ -3751,6 +3780,11 @@ elif page == "🔬  Surface Characterization":
                     label_visibility="collapsed"
                 )
                 if _eu:
+                    _surf_save_file(f"eis_{_si}", _eu)
+                    _eu.seek(0)
+                elif (_eu_cached := _surf_load_file(f"eis_{_si}")):
+                    _eu = _eu_cached
+                if _eu:
                     try:
                         _edf = pd.read_excel(_eu) if _eu.name.lower().endswith((".xlsx", ".xls")) else pd.read_csv(_eu)
                         _ecols = [c.strip().lower() for c in _edf.columns]
@@ -3844,6 +3878,11 @@ elif page == "🔬  Surface Characterization":
                     label_visibility="collapsed"
                 )
                 if _cu:
+                    _surf_save_file(f"cv_{_si}", _cu)
+                    _cu.seek(0)
+                elif (_cu_cached := _surf_load_file(f"cv_{_si}")):
+                    _cu = _cu_cached
+                if _cu:
                     try:
                         _cdf = pd.read_excel(_cu) if _cu.name.lower().endswith((".xlsx", ".xls")) else pd.read_csv(_cu)
                         _ccols = [c.strip().lower() for c in _cdf.columns]
@@ -3910,6 +3949,11 @@ elif page == "🔬  Surface Characterization":
                     key=f"sem_step_up_{_si}",
                     label_visibility="collapsed"
                 )
+                if _simg:
+                    _surf_save_file(f"sem_{_si}", _simg)
+                    _simg.seek(0)
+                elif (_simg_cached := _surf_load_file(f"sem_{_si}")):
+                    _simg = _simg_cached
                 if _simg:
                     st.image(_simg, caption=_step_names[_si], use_container_width=True)
                     _sem_files.append(_simg)
