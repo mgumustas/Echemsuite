@@ -74,12 +74,26 @@ def load_eis_file(filepath, sign_zimag=-1):
     df.columns = [c.strip().lower() for c in df.columns]
 
     freq_col = next((c for c in df.columns if 'freq' in c or c == 'f'), None)
-    zr_col   = next((c for c in df.columns if 'real' in c or "z'" in c or "zr" in c), None)
-    zi_col   = next((c for c in df.columns if 'imag' in c or 'z"' in c or 'zi' in c), None)
+    # Z_real: "z' (ω)" (single prime) or "zreal", "real", "zr" — but NOT double-prime columns
+    zr_col   = next((c for c in df.columns
+                     if ("real" in c or "zr" in c or ("z'" in c and "z''" not in c))
+                     and "imag" not in c), None)
+    # Z_imag: "z'' (ω)" (double prime/apostrophe), "z\"" (double-quote), "imag", "zi"
+    zi_col   = next((c for c in df.columns
+                     if 'imag' in c or "z''" in c or 'z"' in c or 'zi' in c), None)
 
     if freq_col is None:
         # İlk üç sütunu kullan
         df.columns = ['freq', 'Zr', 'Zi'] + list(df.columns[3:])
+    elif zr_col is None or zi_col is None:
+        # Freq bulundu ama Zr/Zi bulunamadı — frekans sonraki iki sütunu al
+        freq_i = list(df.columns).index(freq_col)
+        col_list = list(df.columns)
+        df = df.rename(columns={
+            freq_col: 'freq',
+            col_list[freq_i + 1]: 'Zr',
+            col_list[freq_i + 2]: 'Zi',
+        })
     else:
         df = df.rename(columns={freq_col: 'freq', zr_col: 'Zr', zi_col: 'Zi'})
 
