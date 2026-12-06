@@ -3762,19 +3762,50 @@ elif page == "🔬  Surface Characterization":
                         # Z_imag: "-z'' (ω)" double-prime style OR "imag","zim","-z"
                         _zi_i = next((i for i, c in enumerate(_ecols)
                                       if "imag" in c or "z''" in c or "z\"" in c or "zim" in c or "-z" in c), None)
+                        # Freq column for fitting
+                        _freq_i = next((i for i, c in enumerate(_ecols) if "freq" in c or c == "f"), None)
                         # Fallback: freq column + offset
                         if _zr_i is None or _zi_i is None:
-                            _freq_i = next((i for i, c in enumerate(_ecols) if "freq" in c), None)
                             if _freq_i is not None and _freq_i + 2 < len(_ecols):
                                 _zr_i = _freq_i + 1
                                 _zi_i = _freq_i + 2
                             else:
                                 _zr_i, _zi_i = 0, 1
-                        _eis_data[_step_names[_si]] = (
-                            _edf.iloc[:, _zr_i].values.astype(float),
-                            _edf.iloc[:, _zi_i].values.astype(float)
-                        )
+                        _zr_arr = _edf.iloc[:, _zr_i].values.astype(float)
+                        _zi_arr = _edf.iloc[:, _zi_i].values.astype(float)
+                        _eis_data[_step_names[_si]] = (_zr_arr, _zi_arr)
                         st.success(f"✓ {len(_edf)} pts")
+
+                        # ── Auto Randles fit → extract Rct ───────────────
+                        try:
+                            from eis_module import fit_eis as _fit_eis
+                            import numpy as _np_eis
+                            # Build df expected by fit_eis:
+                            # Zi_pos = positive values (the -Z'' column is already positive)
+                            # Zi     = raw (negative) = -Zi_pos
+                            if _freq_i is not None:
+                                _freq_arr = _edf.iloc[:, _freq_i].values.astype(float)
+                            else:
+                                # synthesise dummy frequencies (log-spaced)
+                                _freq_arr = _np_eis.logspace(5, -2, len(_zr_arr))
+                            _df_fit = pd.DataFrame({
+                                "freq":   _freq_arr,
+                                "Zr":     _zr_arr,
+                                "Zi":     -_zi_arr,   # raw Z'' (negative)
+                                "Zi_pos": _zi_arr,    # -Z'' (positive, Nyquist convention)
+                            })
+                            _df_fit = _df_fit.dropna().sort_values("freq", ascending=False).reset_index(drop=True)
+                            _fit_res = _fit_eis(_df_fit, label=_step_names[_si])
+                            if _fit_res and _fit_res.get("Rct") and _fit_res["Rct"] > 0:
+                                _rct_fitted = round(_fit_res["Rct"], 1)
+                                # Auto-populate Summary tab Rct field
+                                st.session_state[f"surf_rct_{_si}"] = _rct_fitted
+                                st.caption(
+                                    f"🔁 Randles fit → **Rct = {_rct_fitted} Ω** "
+                                    f"(Rs = {_fit_res['Rs']:.1f} Ω, χ² = {_fit_res['chi2']:.2e})"
+                                )
+                        except Exception as _fe:
+                            pass   # fit başarısız → sessizce geç, elle giriş çalışır
                     except Exception as _e:
                         st.error(str(_e))
 
