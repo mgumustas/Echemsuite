@@ -51,18 +51,29 @@ def _load_user_data(username: str) -> dict | None:
         return None
     try:
         return _projects_from_json(p.read_text(encoding="utf-8"))
-    except Exception:
+    except Exception as _e:
+        import sys
+        print(f"[EchemSuite] WARNING: could not load projects from disk: {_e}", file=sys.stderr)
         return None
 
 def _persist_user_data(username: str, projects: dict, current_project: str):
     """Save current projects to disk (called after every change)."""
     try:
+        # Re-create the directory on every call in case it was removed
+        _DATA_DIR.mkdir(parents=True, exist_ok=True)
         payload = {"projects": projects, "current_project": current_project}
-        _user_data_path(username).write_text(
-            _projects_to_json(payload), encoding="utf-8"
-        )
-    except Exception:
-        pass  # persistence is best-effort; session_state still works
+        p = _user_data_path(username)
+        # Write to a temp file first, then atomic rename to avoid corruption
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(_projects_to_json(payload), encoding="utf-8")
+        tmp.replace(p)
+        # Store last-save timestamp for the sidebar indicator
+        st.session_state["_last_saved"] = datetime.datetime.now().strftime("%H:%M:%S")
+    except Exception as _e:
+        # Log to stderr so the error is visible in the terminal / Streamlit logs
+        import sys
+        print(f"[EchemSuite] WARNING: could not save projects to disk: {_e}", file=sys.stderr)
+        st.session_state["_last_saved"] = None  # signals failure
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -842,6 +853,14 @@ with st.sidebar:
 💡 Use the **⬇️ Download CSV Template** buttons in each module for pre-filled examples.
         """)
 
+    # ── Last-save indicator ──────────────────────────────────────────────────
+    _last_saved = st.session_state.get("_last_saved")
+    if _last_saved:
+        st.caption(f"💾 {'Kaydedildi' if get_lang()=='TR' else 'Saved'}: {_last_saved}")
+    elif _last_saved is None and "projects" in st.session_state:
+        st.caption("⚠️ " + ("Kayıt başarısız — disk yazma hatası" if get_lang()=="TR"
+                             else "Save failed — disk write error"))
+
 
 
 # ═══════════════════════════════════════════════════════════
@@ -1351,7 +1370,7 @@ elif page == "📈  CV — Scan Rate Study":
             "⬇️ Download CV Template (name file e.g. cv_50mVs.csv)"
         )
         cv_ups = st.file_uploader("CV files (one per scan rate)",
-                                   type="csv", accept_multiple_files=True)
+                                   type=["csv", "xlsx", "xls"], accept_multiple_files=True)
         rate_map = {}
         if cv_ups:
             for _f_prev in cv_ups:
@@ -1366,7 +1385,10 @@ elif page == "📈  CV — Scan Rate Study":
                 rate_map[r] = f
             for rate,fobj in rate_map.items():
                 p = os.path.join(tmpdir, f"cv_{int(rate)}mVs.csv")
-                Path(p).write_bytes(fobj.getvalue())
+                if fobj.name.lower().endswith((".xlsx", ".xls")):
+                    pd.read_excel(fobj).to_csv(p, index=False)
+                else:
+                    Path(p).write_bytes(fobj.getvalue())
                 disk_map[rate] = p
             # ── Renk seçiciler ───────────────────────────────────────────
             if rate_map:
@@ -1494,7 +1516,7 @@ elif page == "🔵  EIS — Impedance":
             "eis_template.csv",
             "⬇️ Download EIS Template (Zreal / Zimag columns)"
         )
-        eis_ups = st.file_uploader("EIS files",type="csv",accept_multiple_files=True)
+        eis_ups = st.file_uploader("EIS files",type=["csv","xlsx","xls"],accept_multiple_files=True)
         if eis_ups:
             for _f_prev in eis_ups:
                 _csv_preview(_f_prev, key_prefix=f"eis_{_f_prev.name}")
@@ -1505,7 +1527,11 @@ elif page == "🔵  EIS — Impedance":
                                      value=f.name.replace('.csv','').replace('_',' '),
                                      key=f"eis_l{i}")
                 p = os.path.join(tmpdir,f"eis_{i}.csv")
-                Path(p).write_bytes(f.getvalue()); file_dict[lbl]=p
+                if f.name.lower().endswith((".xlsx", ".xls")):
+                    pd.read_excel(f).to_csv(p, index=False)
+                else:
+                    Path(p).write_bytes(f.getvalue())
+                file_dict[lbl]=p
                 _eis_labels.append(lbl)
             # ── Renk seçiciler ───────────────────────────────────────────
             _eis_base = st.session_state.get("plot_style",{}).get(
@@ -3704,14 +3730,14 @@ elif page == "🔬  Surface Characterization":
             with _ecol:
                 st.markdown(f"**{_step_names[_si]}**")
                 _eu = st.file_uploader(
-                    f"EIS CSV — {_step_names[_si]}",
-                    type="csv",
+                    f"EIS CSV/XLSX — {_step_names[_si]}",
+                    type=["csv", "xlsx", "xls"],
                     key=f"eis_step_up_{_si}",
                     label_visibility="collapsed"
                 )
                 if _eu:
                     try:
-                        _edf = pd.read_csv(_eu)
+                        _edf = pd.read_excel(_eu) if _eu.name.lower().endswith((".xlsx", ".xls")) else pd.read_csv(_eu)
                         _ecols = [c.lower() for c in _edf.columns]
                         _zr_i = next((i for i,c in enumerate(_ecols) if "zre" in c or "z_real" in c or "re" in c), 0)
                         _zi_i = next((i for i,c in enumerate(_ecols) if "zim" in c or "z_imag" in c or "-z" in c or "im" in c), 1)
@@ -3749,14 +3775,14 @@ elif page == "🔬  Surface Characterization":
             with _ccol:
                 st.markdown(f"**{_step_names[_si]}**")
                 _cu = st.file_uploader(
-                    f"CV CSV — {_step_names[_si]}",
-                    type="csv",
+                    f"CV CSV/XLSX — {_step_names[_si]}",
+                    type=["csv", "xlsx", "xls"],
                     key=f"cv_step_up_{_si}",
                     label_visibility="collapsed"
                 )
                 if _cu:
                     try:
-                        _cdf = pd.read_csv(_cu)
+                        _cdf = pd.read_excel(_cu) if _cu.name.lower().endswith((".xlsx", ".xls")) else pd.read_csv(_cu)
                         _ccols = [c.lower() for c in _cdf.columns]
                         _vci = next((i for i,c in enumerate(_ccols) if "pot" in c or "v" in c or "e" in c), 0)
                         _ici = next((i for i,c in enumerate(_ccols) if "curr" in c or "i" in c or "µa" in c or "ua" in c or "a" in c), 1)
