@@ -1029,7 +1029,7 @@ def _call_openai(api_key: str, model: str, interp_fn, fn_kwargs: dict,
     import ai_interpreter as _ai
     _orig_call = _ai._call
     _captured_prompt = {}
-    def _capture(ak, msg, mdl=""):
+    def _capture(ak, msg, mdl="", extra_system="", **_kw):
         _captured_prompt["msg"] = msg
         return "__captured__"
     _ai._call = _capture
@@ -1072,7 +1072,7 @@ def _call_gemini(api_key: str, model: str, interp_fn, fn_kwargs: dict,
     import ai_interpreter as _ai
     _orig_call = _ai._call
     _captured_prompt = {}
-    def _capture(ak, msg, mdl=""):
+    def _capture(ak, msg, mdl="", extra_system="", **_kw):
         _captured_prompt["msg"] = msg
         return "__captured__"
     _ai._call = _capture
@@ -1116,7 +1116,7 @@ def _call_claude_vision(api_key: str, model: str, interp_fn, fn_kwargs: dict,
     # Capture the text prompt
     _orig_call = _ai._call
     _captured_prompt = {}
-    def _capture(ak, msg, mdl=""):
+    def _capture(ak, msg, mdl="", extra_system="", **_kw):
         _captured_prompt["msg"] = msg
         return "__captured__"
     _ai._call = _capture
